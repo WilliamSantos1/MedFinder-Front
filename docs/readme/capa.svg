@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 384" width="1440" height="384" role="img" aria-labelledby="title desc">
+ <title id="title">MedFinder • Assistente de saúde</title>
+ <desc id="desc">Da conversa à escolha do atendimento. Uma linha liga uma conversa ao endereço de uma clínica em um mapa ilustrado.</desc>
+ <defs>
+  <linearGradient id="forest" x1="0" y1=".4" x2="1" y2=".55"><stop stop-color="#033b36"/><stop offset=".65" stop-color="#07574d"/><stop offset="1" stop-color="#0b6d5f"/></linearGradient>
+  <linearGradient id="pin" x2=".9" y2="1"><stop stop-color="#fcdf9d"/><stop offset="1" stop-color="#ffa969"/></linearGradient>
+  <linearGradient id="edge" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#cdf0dd"/></linearGradient>
+  <pattern id="dots" width="23" height="23" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#f1fff6" opacity=".14"/></pattern>
+  <path id="route" d="M959 253l76-27q12-4 25 1l45 18q13 6 26 0l71-36"/>
+  <clipPath id="fold"><path d="M868 267 968 138l133 21 126-51 124 61-92 128-121 43-140-36Z"/></clipPath>
+ </defs>
+ <rect width="1440" height="384" rx="28" fill="url(#forest)"/>
+ <g fill="none" stroke="#7be1bf" stroke-width="1.5" opacity=".2">
+  <path d="M665 384Q850 368 856 195T1096 0M690 384Q865 368 871 203T1121 0M715 384Q880 368 886 211T1146 0"/>
+  <path d="M1100 384Q1309 361 1352 236T1440 86M1155 384Q1320 366 1368 242T1440 113"/>
+ </g>
+ <rect x="1216" y="32" width="184" height="113" fill="url(#dots)"/>
+ <rect x="717" y="229" width="124" height="118" fill="url(#dots)"/>
+ <g transform="translate(72 93)">
+  <rect x="0" y="0" width="103" height="103" fill="#146d61" rx="29"/>
+  <path d="M52 84C42 75 17 57 17 38 17 19 39 13 52 30 65 13 87 19 87 38 87 57 63 75 52 84Z" fill="none" stroke="#acedd0" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M16 48H36L43 36 54 62 63 44 69 51H86" fill="none" stroke="#acedd0" stroke-width="5.7" stroke-linejoin="round" stroke-linecap="round"/>
+ </g>
+ <g font-family="Inter,Arial,sans-serif">
+  <text x="198" y="182" fill="#fff" font-size="110" letter-spacing="-6.2" font-weight="400"><tspan font-weight="760">med</tspan>finder<tspan fill="#80e0b5" font-weight="700">.</tspan></text>
+  <text x="74" y="256" fill="#e1f6e9" font-size="37" letter-spacing="-1.1" font-weight="460">Da conversa à escolha do atendimento.</text>
+  <text x="77" y="313" fill="#95daba" font-weight="650" font-size="18" letter-spacing="3.1">EXTENSÃO 3  &#160; • &#160;  INTELIGÊNCIA ARTIFICIAL</text>
+ </g>
+ <path fill="#002e29" opacity=".43" transform="translate(0,12)" d="M868 267 968 138l133 21 126-51 124 61-92 128-121 43-140-36Z"/>
+ <g clip-path="url(#fold)">
+  <path fill="#c2e8ce" d="M844 90H1380V348H844Z"/>
+  <path fill="#93d6ba" d="M1101 159 1227 108 1138 340 998 304Z"/>
+  <path fill="#def4d5" d="m1227 108 124 61-92 128-121 43Z"/>
+  <path fill="#8ac9c3" d="m860 293 104-113 59 37-76 106Zm271 12 98-22 140-56-64 111-189 46Z"/>
+  <g fill="none" stroke="#fffdf2" stroke-width="7" opacity=".9">
+   <path d="M894 204l170 38 134-64 111 59M965 125l170 72M1064 120l-110 176M1113 135l-96 190M1186 132l-92 212M1309 129l-147 211M1364 171l-169 170M907 284l113-10 122 26 147-56M1059 303l93-42 94 57M1147 136l174 80"/>
+  </g>
+  <path fill="none" stroke="#63ba99" stroke-width="3" d="m1101 159-103 145m229-196-89 232"/>
+ </g>
+ <use href="#route" stroke="#057260" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="3 15"/>
+ <circle cx="959" cy="253" r="13" fill="#066358" stroke="white" stroke-width="6"/>
+ <ellipse cx="1202" cy="209" rx="33" ry="10" fill="#0a6257" opacity=".24"/>
+ <circle r="6" fill="#04574c"><animateMotion dur="4.8s" repeatCount="indefinite" path="M959 253l76-27q12-4 25 1l45 18q13 6 26 0l71-36"/></circle>
+ <path fill="#c77c49" d="M1202 211c-22-22-73-76-73-115a73 73 0 1 1 146 0c0 39-51 93-73 115Z" transform="translate(0 9) scale(1 .98)"/>
+ <path fill="url(#pin)" d="M1202 209c-21-23-73-76-73-111a73 73 0 1 1 146 0c0 37-52 88-73 111Z"/>
+ <circle cx="1202" cy="97" r="48" fill="#fff8e7"/>
+ <path fill="#096358" d="M1190 66h24v19h19v24h-19v19h-24v-19h-19V85h19Z"/>
+ <g transform="rotate(-7 953 134)">
+  <path fill="#318878" d="M887 80h115q20 0 20 20v58q0 21-20 21h-30l-35 32v-32h-50q-20 0-20-21v-58q0-20 20-20Z"/>
+  <path fill="url(#edge)" d="M887 72h115q20 0 20 20v58q0 21-20 21h-30l-35 32v-32h-50q-20 0-20-21V92q0-20 20-20Z"/>
+  <g fill="#0c6b59"><circle cx="910" cy="122" r="10"/><circle cx="944" cy="122" r="10"/><circle cx="978" cy="122" r="10"/></g>
+ </g>
+ <g fill="none" stroke-linecap="round" stroke-width="5" stroke="#b2e9cd"><path d="M1063 47v29m-14-14h28M1351 278v32m-16-16h32M821 126v18m-9-9h18"/></g>
+</svg>
