@@ -126,7 +126,12 @@ export const hasInsuranceNoun = (message: string) =>
   insuranceNoun.test(normalize(message));
 
 export const referencesPreviousClinics = (message: string) => {
-  const text = normalize(message);
+  // "Além desses desconfortos" refers to symptoms. Keep an actual
+  // reference such as "dessas clínicas" elsewhere in the same message.
+  const text = normalize(message).replace(
+    /\b(?:d|n)(?:ess|est|aquel)[ae]s?\s+(?:desconfortos?|sintomas?|sinais|manchas?|bolinhas?|dor(?:es)?|inchacos?|regioes|regiao|locais|partes?|dias?|semanas?|meses)\b/g,
+    ' ',
+  );
 
   return clinicReference.test(text) || shownClinicReference.test(text);
 };

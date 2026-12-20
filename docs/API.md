@@ -1,4 +1,4 @@
-# API HTTP — versão 2.3
+# API HTTP do MedFinder
 
 Base local: `http://localhost:3001/api`. JSON UTF-8. Respostas da API usam `Cache-Control: no-store`. Contratos completos: `shared/contracts.ts`.
 
@@ -53,7 +53,7 @@ Cada item mantém os campos de `Clinic`, com `specialtyDetails: [{id,name}]`, `a
 }
 ```
 
-`message`: 1–2000 caracteres após trim; histórico: até seis mensagens do usuário, 1–2000 cada. A posição é opcional e só vai para o catálogo. `consent=true` é exigido antes de enviar textos à OpenAI. Respostas de segurança e consultas estruturadas ao catálogo funcionam sem consentimento; nesse caso o RAG com embeddings externos também é pulado. O gerador recebe mensagem/histórico redigidos, as perguntas anteriores reconstruídas pelo backend a lista dinâmica `{id,name}` de especialidades ativas e `reportedPatient`, um perfil derivado com parentesco, idade em anos quando identificada e necessidade de confirmar idade. O perfil não contém nome, nascimento ou posição e não é persistido.
+O campo `message` aceita de 1 a 2.000 caracteres. O campo `history` aceita até 12 falas recentes do usuário. Reenvie também o último `context` completo. O servidor seleciona o episódio atual e usa `context.episode` para preservar o início da entrevista mesmo após o corte do histórico recente. O envio de relatos à OpenAI exige `consent=true`. A posição geográfica não faz parte da entrada do modelo.
 
 Para continuidade, devolva opcionalmente o `context` recebido na resposta anterior:
 
@@ -70,14 +70,14 @@ Para continuidade, devolva opcionalmente o `context` recebido na resposta anteri
 }
 ```
 
-Use IDs efetivamente retornados pelo servidor; o exemplo ilustra o formato. Contexto não contém relato nem posição, é limitado a seis IDs e fica apenas na memória da aba/requisição. O backend revalida especialidade ativa, visibilidade e filtros das clínicas. Mudança manual dos filtros prevalece sobre o contexto anterior; “dessas” restringe aos IDs anteriores, enquanto “e que aceite Unimed?” refina a especialidade.
+Use IDs efetivamente retornados pelo servidor; o exemplo ilustra o formato. Cada lista contém até seis IDs de clínica. O contexto pode conter relatos de saúde e não inclui coordenadas. Mantenha-o apenas na memória da aba. O backend revalida especialidade ativa, visibilidade e filtros das clínicas. Mudança manual dos filtros prevalece sobre o contexto anterior; “dessas” restringe aos IDs anteriores, enquanto “e que aceite Unimed?” refina a especialidade.
 
 A resposta inclui:
 
 - `id`: UUID emitido pelo servidor; `answer`, `urgency`, `questions`, `mode`, `notice`.
 - `specialty`: **um** objeto canônico `{id,name,reason?}` ou `null`. Não há array de sugestões nem prioridades. A lista de serviços de cada clínica continua sendo uma lista.
 - `intent`: `care_navigation`, `clinic_search` ou `clinic_information`; `mode=catalog` identifica consultas diretas ao catálogo, sem geração médica.
-- `context`: `{specialtyId,clinicIds,city,insurance,care?}` ou `null`, para a próxima mensagem. `care` contém somente metadados dos esclarecimentos, descritos abaixo.
+- `context` contém os filtros, clínicas, seleção do catálogo, estado de sintomas, entrevista e memória do episódio quando disponíveis. Pode ser nulo. O cliente deve tratar seu conteúdo como dado sensível e temporário.
 - `status` da resposta: `ok`, `llm_unavailable`, `invalid_output`, `needs_information`, `specialty_unrecognized`, `specialty_not_registered` ou `no_matching_clinics`.
 - `clinics`: até três resultados do catálogo; `sources`: trechos textuais associados a seus `clinicId` e, quando aplicável, fontes editoriais de explicação/segurança sem `clinicId`. Essas referências gerais não integram o RAG de clínicas.
 - Cada clínica pode incluir `professionals: [{name,specialtyId,title,registry}]` quando o site oficial publica esse vínculo. A ausência do campo/lista não afirma ausência de profissionais; o cadastro deve ser reconfirmado na fonte. A busca textual também considera esses nomes.
@@ -85,7 +85,11 @@ A resposta inclui:
 - `locationUsed`: booleano, sem devolver a posição enviada.
 - `feedback`: `{token,reasons}` ou `null` quando emissão indisponível. `reasons` contém apenas os motivos aplicáveis àquela resposta.
 
-O LLM retorna somente `{urgency,specialty:{name}|null,questions}`. O contrato antigo com texto livre ou múltiplas sugestões é rejeitado pelo schema estrito. A aplicação resolve a candidata no banco e publica textos controlados pelo backend; nenhum texto livre do modelo chega à interface. Atualize backend e frontend juntos. `routine` não significa ausência de urgência. Fallbacks de orientação usam HTTP 200 com estado explícito; erros de transporte/banco são HTTP 4xx/5xx.
+O campo `processing` descreve o turno. `inference` vale `completed`, `skipped` ou `failed`. O servidor mede `elapsedMs` na chamada ao provedor e informa `model`, `generatedQuestions` e `referralByModel`. Este último é verdadeiro se o sistema aceitou a indicação do modelo. A configuração do provedor isoladamente não comprova execução. O campo `localModelAvailable` de `GET /catalog` verifica o modelo de conversa local quando aplicável. O estado do índice é independente.
+
+O campo opcional `processing.answerSource` identifica a origem do texto principal. Os valores são `model`, `mixed`, `system`, `memory`, `safety` e `catalog`. Uma pergunta pode ter sido escrita pela IA mesmo quando o texto principal foi definido pelo aplicativo. Em falhas, consulte `processing.errorCode`. O catálogo pode sinalizar indisponibilidade com `localModelAvailable=false` e `localModelError`. Consulte o [guia de diagnóstico](CONVERSA-E-DIAGNOSTICO.md).
+
+O contrato interno admite um texto em `reply`, intenção do turno, urgência, especialidade candidata e até duas perguntas. O Ollama usa contratos menores conforme a tarefa. Apresentações do aplicativo não recebem o histórico clínico. O sistema valida o texto e a sugestão antes de exibir resultados. As consultas objetivas à memória não avançam a entrevista e não disparam uma nova busca de clínicas.
 
 ## Esclarecimento de relato genérico
 
@@ -105,11 +109,11 @@ Quando falta contexto, `status=needs_information`, `specialty=null`, `clinics=[]
 }
 ```
 
-`care.questions` e `care.askedTopics` são códigos, não dados clínicos. Aceitam `location`, `onset_duration`, `pattern`, `associated_symptoms`, `trigger`, `impact` e `age_group`. Limites: duas perguntas atuais, sete tópicos distintos possíveis, rodada de 1 a 3. O backend reavalia os textos: adulterar o contexto não autoriza uma recomendação. Os metadados não são persistidos e deixam de acompanhar o contexto após a recomendação.
+Os tópicos aceitos em `care` são `main_symptom`, `location`, `onset_duration`, `pattern`, `associated_symptoms`, `trigger`, `impact`, `age_group`, `prior_history` e `height`. Há até duas perguntas por rodada e três rodadas. `questions` registra as pendentes, `askedTopics` as já feitas e `answeredTopics` as respondidas. `interview` guarda até três pares de tópicos e resposta.
 
-No **contrato interno do LLM**, `questions` passou a aceitar somente esses códigos. Perguntas livres são rejeitadas; no contrato público continuam sendo textos apresentados pelo backend. Não é necessário mudar o modelo instalado: os adaptadores enviam o schema atualizado em cada chamada. Atualize frontend e backend juntos.
+O campo opcional `episode` contém `messages` (até dez falas clínicas, com as quatro primeiras e as seis mais recentes em conversas longas), `ageYears`, `adultReported` e `specialtyId`. O campo opcional `previousReply` guarda até 360 caracteres da resposta clínica anterior. O campo `specialtyId` é a indicação clínica, separada da especialidade de uma pesquisa no catálogo. Os campos são transitórios. Uma nova conversa começa com histórico vazio e sem contexto. Instale o cliente e o servidor da mesma revisão, pois o contrato é estrito.
 
-Relatos detalhados com uma candidata válida não são bloqueados por perguntas opcionais ou pela incerteza sobre a causa do sintoma. A urgência `uncertain` é preservada quando retornada pelo modelo; não equivale a um diagnóstico nem é convertida em garantia de segurança. Uma candidata ausente continua impedindo recomendação automática.
+O campo `context.care.questionTexts` guarda as perguntas que o usuário recebeu. O servidor confere os tópicos e a redação, trata respostas curtas, valida a sugestão e pode interromper a entrevista por segurança. Os fluxos estão documentados em [Memória e entrevista](MEMORIA-E-ENTREVISTA.md).
 
 Quando a idade pode mudar o encaminhamento, `care.questions` inclui `age_group`. Aceita-se resposta de um caractere, como `5`; o histórico permite vinculá-la à pessoa atendida. A idade do responsável não deve ser aplicada à criança. Uma descrição detalhada pode precisar apenas da idade. Pediatria está ativa pela migração 10.
 
@@ -157,6 +161,6 @@ Envie para `POST /visit-feedback`. Retorno: `{"status":"saved"}`.
 
 ## Controles HTTP
 
-400: dados/consentimento/comprovante inválidos. 403: origem POST não autorizada. 404: rota ausente. 413: corpo acima de 24 KB. 429: limite de uso. 500: falha interna sem expor conteúdo do erro. Erros usam `{"error":"mensagem"}`.
+400: dados/consentimento/comprovante inválidos. 403: origem POST não autorizada. 404: rota ausente. O limite de corpo para HTTP 413 é 256 KiB em `POST /chat` e 24.000 bytes nas demais rotas. 429: limite de uso. 500: falha interna sem expor conteúdo do erro. Erros usam `{"error":"mensagem"}`.
 
 Limite global: `HTTP_RATE_LIMIT` (padrão 120/minuto/IP). O teste de navegador configura 1000 porque executa dezenas de jornadas usando o mesmo IP; o padrão da aplicação permanece 120. Chat: `CHAT_RATE_LIMIT` (padrão 12); feedback e avaliação de visita: `FEEDBACK_RATE_LIMIT` (padrão 20, contado por rota). Em desenvolvimento, `localhost`, `127.0.0.1` e `[::1]` são aceitos para o mesmo protocolo/porta configurados. Produção exige a origem HTTPS exata. CORS não substitui autenticação ou controle de abuso.

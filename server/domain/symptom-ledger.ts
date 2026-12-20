@@ -29,7 +29,8 @@ const signals: Signal[] = [
   { key: 'ardencia-urinar', pattern: /\b(?:ardencia (?:ao|para) urinar|dor ao urinar|urina ardendo)\b/, mask: /\b(?:ardencia (?:ao|para) urinar|dor ao urinar|urina ardendo)\b/g },
   { key: 'tontura', pattern: /\b(?:tontura|vertigem|desequilibrio)\b/, mask: /\b(?:tontura|vertigem|desequilibrio)\b/g },
   { key: 'coceira', pattern: /\b(?:coceira|prurido|cocando)\b/, mask: /\b(?:coceira|prurido|cocando)\b/g },
-  { key: 'manchas-pele', pattern: /\b(?:manchas? na pele|erupcao na pele|lesao de pele)\b/, mask: /\b(?:manchas? na pele|erupcao na pele|lesao de pele)\b/g },
+  { key: 'manchas-pele', pattern: /\b(?:manchas?|erupcao|lesao de pele)\b/, mask: /\b(?:manchas?|erupcao|lesao de pele)(?: (?:avermelhadas?|vermelhas?))?(?: na pele)?\b/g },
+  { key: 'bolinhas-pele', pattern: /\b(?:bolinhas?|papulas?)\b/, mask: /\b(?:bolinhas?|papulas?)(?: (?:avermelhadas?|vermelhas?))?(?: na pele| na regiao da pele)?\b/g },
 ];
 
 const resolves = /\b(?:passou|passaram|sumiu|sumiram|cessou|cessaram|acabou|acabaram|desapareceu|desapareceram|resolveu|resolvida|resolvido)\b/;
@@ -42,7 +43,7 @@ function statusInClause(clause: string, match: RegExpMatchArray): SymptomStatus 
   // "a ardência nos olhos passou", "não sinto mais ardência"
   if (resolves.test(after) || /\b(?:passou|sumiu|acabou|cessou|desapareceu)\b(?:\s+\w+){0,2}\s*$/.test(before) || noLonger.test(before) || noLonger.test(after)) return 'resolved';
   if (/\b(?:nao tenho mais|nao sinto mais|sem mais)\b/.test(before)) return 'resolved';
-  if (/\b(?:sem|nao tenho|nao sinto|nao apresenta|nenhum|nenhuma)\s+(?:\w+\s+){0,3}$/.test(before)) return 'denied';
+  if (/\b(?:sem|nao tenho|nao tem|nao teve|nao sinto|nao sente|nao apresenta|nenhum|nenhuma)\s+(?:\w+\s+){0,3}$/.test(before)) return 'denied';
   return 'active';
 }
 
@@ -83,6 +84,12 @@ export function currentReferralEvidence(messages: string[], facts: SymptomFact[]
     if (fact.status === 'active') continue;
     const signal = signals.find((item) => item.key === fact.key);
     if (signal) text = text.replace(signal.mask, ' ');
+  }
+  const skin = facts.filter(({ key }) => ['manchas-pele', 'bolinhas-pele', 'coceira'].includes(key));
+  if (skin.some(({ status }) => status === 'resolved') &&
+      !skin.some(({ status }) => status === 'active') &&
+      !/\b(?:ferida|descam\w*|lesoes|lesao|irritacao|vermelhidao|acne|espinhas?)\b/.test(text)) {
+    text = text.replace(/\bpele\b/g, ' ');
   }
   // Avoid a remaining bare "olhos" from an earlier, fully resolved irritation
   // defeating the systemic/airway assessment. Do not erase an active ocular sign.

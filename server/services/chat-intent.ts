@@ -20,7 +20,7 @@ const hasTerm = (text: string, term: string) =>
     ` ${normalize(term).replace(/[^a-z0-9]+/g, ' ')} `,
   );
 const healthSignals =
-  /\b(dor|dores|doi|doendo|febre|sangramento|vomit\w*|enjoo|coceira|cocando|desconforto|falta de ar|tontura|vertigem|sintomas?|ansiedade|depressao|insonia|ardencia|irritacao|vermelh\w*|coriza|rinite|congestao|espirros?|tosse|secrecao|nausea|diarreia|inchaco|refluxo|azia|gastrite|enxaqueca|cefaleia|palpitacao|palpitacoes|urinar|urina|bexiga|pele|olho|olhos|ouvido|ouvidos|joelho|ombro|pescoco|coluna|estomago|abdomen|barriga)\b/;
+  /\b(mal[ -]estar|passando mal|nao (?:esta|estou) bem|me sinto mal|cansad[oa]|cansaco|fadiga|crescimento|estatura|nao cresce|dor|dores|doi|doendo|febre|sangramento|vomit\w*|enjoo|coceira|cocando|desconfortos?|manchas?|bolinhas?|erupcao|falta de ar|tontura|vertigem|sintomas?|ansiedade|depressao|insonia|ardencia|irritacao|vermelh\w*|coriza|rinite|congestao|espirros?|tosse|secrecao|nausea|diarreia|inchaco|refluxo|azia|gastrite|enxaqueca|cefaleia|palpitacao|palpitacoes|urinar|urina|bexiga|pele|olho|olhos|ouvido|ouvidos|joelho|ombro|pescoco|coluna|estomago|abdomen|barriga)\b/;
 
 export interface CatalogIntent {
   intent: 'clinic_search' | 'clinic_information';
@@ -141,6 +141,11 @@ export async function routeCatalog(
     resolver.mentions(text),
     resolver.mentions(text, false),
   ]);
+  // "Meu filho tem dor, qual clínica procurar?" needs care navigation first.
+  // A request naming a specialty, a clinic or an existing selection stays a search.
+  if (healthSignals.test(text) && hasCatalogNoun(text) &&
+      !specialties.length && !inactive.length && !explicitReference && !entireCatalog &&
+      !informationRequest && !(await catalog.mentionedClinics(text)).length) return null;
   const cities = meta.cities.filter((name) => hasTerm(text, name));
   // Remove insurance entities before clinic matching. A shared brand is not a named clinic.
   // Explicit "Clínica X" remains available for matching the unit itself.

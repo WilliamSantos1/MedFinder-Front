@@ -356,6 +356,9 @@ export function explicitPatientSubject(
   )
     return null;
 
+  if (/^(?:eu )?tenho (?:o |a )?(?:plano|convenio|unimed|cafaz)\b/.test(text) &&
+      !healthSignal.test(text)) return null;
+  if (/^quantos anos eu tenho(?: mesmo)?\??$/.test(text)) return null;
   if (directSelf.test(text))
     return 'self';
 
@@ -418,12 +421,13 @@ export function explicitDifferentPerson(
 export function patientProfile(
   messages: string[],
   answeringAge = false,
+  remembered?: Pick<PatientProfile, 'ageYears' | 'adultReported'>,
 ): PatientProfile {
   let relationship: string | null = null;
 
-  let ageYears: number | null = null;
+  let ageYears: number | null = remembered?.ageYears ?? null;
 
-  let adultReported = false;
+  let adultReported = remembered?.adultReported ?? false;
 
   let childMention = false;
 
@@ -481,6 +485,8 @@ export function patientProfile(
           segment,
         );
 
+      // Only the current answer can update an already scoped profile.
+      if (remembered && index < messages.length - 1) continue;
       if (
         /\b(adult[ao]|idos[ao])\b/.test(
           segment,
@@ -488,8 +494,10 @@ export function patientProfile(
         !/\bnao (?:e|sou|eh)\s+(?:uma?\s+)?(?:adult[ao]|idos[ao])\b/.test(
           segment,
         )
-      )
+      ) {
         adultReported = true;
+        if (ageYears !== null && ageYears < 18) ageYears = null;
+      }
 
       for (const match of segment.matchAll(
         agePattern,
@@ -505,7 +513,7 @@ export function patientProfile(
 
         // "Coceira há 5 anos" is symptom duration, not age.
         if (
-          /\b(?:ha|desde(?: os| as)?|durante|faz|por|comecou a|quando tinha|duracao de|nos ultimos?|ultimos?|com duracao de)\s*(?:mais de |cerca de )?$/.test(before) ||
+          /\b(?:ha|desde(?: os| as)?|durante|faz|por|comecou a|quando tinha|duracao de|nos ultimos?|ultimos?|com duracao de|a|fazem)\s*(?:mais de |cerca de )?$/.test(before) ||
           /\b(?:de dor|de sintomas?|de molestias?|de desconforto)\b/.test(segment.slice(match.index! + match[0].length, match.index! + match[0].length + 28)) ||
           /\btenho\s*$/.test(before) && /\bde (?:dor|sintomas?|desconforto)\b/.test(segment.slice(match.index! + match[0].length))
         )
@@ -519,17 +527,12 @@ export function patientProfile(
             before,
           );
 
-        const shortAnswer =
-          answeringAge &&
-          index === messages.length - 1;
-
-        if (
-          !unit.startsWith('ano') &&
-          !explicitAge &&
-          !shortAnswer &&
-          !relation
-        )
-          continue;
+        const shortAnswer = answeringAge && index === messages.length - 1;
+        // "tem dois dias" after an onset question does not make an adult a baby.
+        if (!unit.startsWith('ano') && !shortAnswer && !relation &&
+            !/\b(?:de idade|de vida)\b/.test(segment) &&
+            !/\b(?:ele|ela|eu) (?:tem|tenho)\s*$/.test(before) &&
+            !(explicitAge && !remembered && index === 0)) continue;
 
         if (
           !unit.startsWith('ano') &&
@@ -567,18 +570,12 @@ export function patientProfile(
       }
     }
 
-    if (
-      answeringAge && index > 0
-    ) {
-      const bare =
-        text
-          .trim()
-          .match(
-            new RegExp(
-              `^(${numberPattern})[.!]?$`,
-            ),
-          );
-
+    if (answeringAge && index === messages.length - 1) {
+      // A bare number is an age only immediately after an age question.
+      const bare = text.match(new RegExp(
+        '^(?:(?:ele |ela )?tem |(?:ele |ela )?esta com |idade (?:de )?)?(' +
+          numberPattern + ')(?=[;!]|[,.](?!\\d)|$| e (?:a |o |comecou|esta |sente ))',
+      ));
       if (
         bare &&
         numberValue(bare[1]) <=

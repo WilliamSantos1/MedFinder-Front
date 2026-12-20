@@ -127,7 +127,8 @@ describe('Entrevista contextual e validação independente do modelo', () => {
     }
     expect(response.specialty?.id).toBe('clinica-medica');
     expect(response.answer).toContain('Ainda faltam informações');
-    expect(response.specialty?.reason).toContain('entrada ampla');
+    expect(response.specialty?.name).toBe('Clínico geral');
+    expect(response.specialty?.reason).toContain('Confirme com a unidade');
     expect(generate).not.toHaveBeenCalled();
   });
 
@@ -297,14 +298,16 @@ describe('Entrevista contextual e validação independente do modelo', () => {
       expect(response.statusCode, response.body).toBe(200);
       const result = chatResponseSchema.parse(response.json());
       expect(result.mode).toBe('ollama');
-      expect(result.specialty?.id).toBe('clinica-medica');
+      expect(result.specialty?.id).toBe('ortopedia');
+      expect(result.clinics.every(c => c.specialties.includes('ortopedia'))).toBe(true);
+      expect(result.processing?.referralByModel).toBe(false);
       expect(result.ragStatus).toBe('not_indexed');
       expect(embed).not.toHaveBeenCalled();
       const [, init] = transport.mock.calls.find(([url]) => String(url).endsWith('/chat'))!;
       const body = JSON.parse(String(init?.body));
       const input = JSON.parse(body.messages[1].content);
       expect(input.reportedPatient.ageYears).toBeNull();
-      expect(input.candidateSpecialties.some((s: { id: string }) => s.id === 'pediatria')).toBe(
+      expect(input.candidateSpecialties.includes('Pediatria')).toBe(
         false,
       );
     } finally {

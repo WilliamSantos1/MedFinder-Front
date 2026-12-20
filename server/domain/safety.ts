@@ -1,3 +1,5 @@
+import { visibleSkinChanges, swelling } from './skin-presentation.js';
+import { positiveEvidenceText } from './negated-evidence.js';
 import { normalize } from './text.js';
 import { casebookUrgency } from './clinical-casebook.js';
 
@@ -53,10 +55,21 @@ function affirmed(text: string, pattern: RegExp) {
     );
 
     // Negate only explicit, immediately adjacent denial. Ambiguity stays cautious.
-    return !/(?:\bnao (?:tenho|sinto|apresento|estou com)|\bsem|\bnego|\bnem|\bausencia de)\s+(?:mais\s+)?$/.test(
+    return !/(?:\bnao (?:tenho|tem|teve|sinto|sente|apresento|apresenta|esta com|estou com|ha)|\bsem|\bnego|\bnem|\bausencia de)\s+(?:mais\s+)?$/.test(
       before,
     );
   });
+}
+
+// Ministério da Saúde, sinais neurológicos de alerta. Triage must not
+// wait for an inference or be downgraded by a less urgent eye-only rule.
+export function visualAlert(messages: string[]) {
+  const text = positiveEvidenceText(messages.join('\n'))
+    .replace(/\bnao (?:esta|estou|fica|fico|sente) (?:mais )?(?:tont[ao]|tontura)\b/g, ' ');
+  const altered = /\b(?:(?:visao|vista) (?:ficou |esta |ta )?(?:turva|embacada|dupla)|dificuldade (?:para|de|em) (?:ver|enxergar)|nao (?:consigo|consegue) enxergar)\b/.test(text);
+  if (!altered) return null;
+  if (/\b(?:tonturas?|tont[oa]|vertigem|desequilibrio|perda de equilibrio)\b/.test(text)) return 'balance';
+  return /\b(?:de repente|subit\w*|repentinamente|de uma hora para outra)\b/.test(text) ? 'sudden' : null;
 }
 
 export function detectUrgency(
@@ -64,19 +77,26 @@ export function detectUrgency(
 ): 'emergency' | 'prompt' | null {
   // Mechanism+sign combinations from reviewed clinical referral scenarios.
   // Runs BEFORE the LLM and the elective catalog.
+  if (visualAlert(messages)) return 'emergency';
+  const affirmedText = positiveEvidenceText(messages.join('\n'));
+  const rash = visibleSkinChanges(affirmedText);
+  // Check across turns before any elective appointment.
+  if (/\b(?:inchaco (?:na|nos?|dos?|da) (?:lingua|labios?|garganta)|(?:lingua|labios?|garganta) (?:inchou|incharam|fechando|esta fechando))\b/.test(affirmedText) ||
+      ((rash || swelling.test(affirmedText)) &&
+        /\b(?:dificuldade (?:para|pra|de|em) (?:engolir|respirar|deglutir)|nao (?:consigo|consegue) (?:engolir|respirar)|garganta fechou)\b/.test(affirmedText))) return 'emergency';
   const casebookAlert = casebookUrgency(messages);
-  if (casebookAlert) return casebookAlert;
+  if (casebookAlert === 'emergency') return casebookAlert;
 
   const normalizedMessages =
     messages.map(normalize);
 
+  // The location can be a short answer to "onde dói?" on a later turn.
+  const backPain = affirmed(
+    normalizedMessages.join(' '),
+    /\b(?:dor(?:es)? (?:nas costas|lombar|na lombar|na coluna)|costas (?:estao )?doendo)\b/g,
+  );
   if (
-    normalizedMessages.some((text) =>
-      affirmed(
-        text,
-        /\b(?:dor nas costas|dor lombar)\b/g,
-      ),
-    ) &&
+    backPain &&
     normalizedMessages.some((text) =>
       affirmed(
         text,
@@ -123,10 +143,13 @@ export function detectUrgency(
     }
   }
 
+  if (casebookAlert === 'prompt') return casebookAlert;
+  if (rash && /\b(?:febre|febril|pus|pele quente|(?:manchas?|bolinhas?|lesoes|erupcao|pele) (?:vermelhas? |avermelhadas? )?(?:estao |esta )?(?:dolorid\w*|doloros\w*|doem|doi)|(?:espalh\w*|aument\w*|cresce\w*) (?:muito )?(?:rapid\w*|em poucas horas))\b/.test(affirmedText)) return 'prompt';
+
   // Fever with back pain can require urgent same-day evaluation even without
   // other declared red flags; it must not turn into an elective clinic list.
   if (
-    normalizedMessages.some((text) => affirmed(text, /\b(?:dor nas costas|dor lombar)\b/g)) &&
+    backPain &&
     normalizedMessages.some((text) => affirmed(text, /\bfebre\b/g))
   ) return 'prompt';
 

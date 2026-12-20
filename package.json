@@ -4,6 +4,12 @@
   "version": "3.0.0",
   "type": "module",
   "scripts": {
+    "test:especialidades": "node --import tsx scripts/verify-episode-memory.ts --ollama --specialties",
+    "test:conversa": "node --import tsx scripts/verify-episode-memory.ts --ollama",
+    "openrouter": "node --import tsx scripts/openrouter.ts",
+    "diagnostico:openrouter": "node --import tsx scripts/openrouter.ts --check",
+    "diagnostico": "node --import tsx scripts/diagnostico.ts",
+    "ia": "node --import tsx scripts/ensure-ollama.ts && npm run setup:ollama && npm run dev",
     "dev": "concurrently -k -n api,web \"npm:dev:api\" \"npm:dev:web\"",
     "dev:web": "vite --host 127.0.0.1",
     "dev:api": "node --import tsx server/index.ts",

@@ -85,18 +85,16 @@ describe('Auditoria de localização anatômica sem presunção de órgão', () 
     ])).toBe('emergency');
   });
 
-  it('o Qwen recebe o diferencial anatômico em vez de presumir Urologia', () => {
+  it('valida o diferencial anatômico localmente sem sugerir um diagnóstico ao Qwen', () => {
     const input = JSON.parse(careInput({
       message: 'Meu pai sente dor no púbis.', history: [], specialties: [],
-    })) as {
-      anatomicalDifferentialHint: Array<{
-        region: string; possibleSpecialties: string[]; distinguishBy: string;
-      }>;
-    };
-    expect(input.anatomicalDifferentialHint[0]?.region).toContain('púbis');
-    expect(input.anatomicalDifferentialHint[0]?.possibleSpecialties).toContain('ortopedia');
-    expect(input.anatomicalDifferentialHint[0]?.possibleSpecialties).toContain('urologia');
-    expect(input.anatomicalDifferentialHint[0]?.distinguishBy).toMatch(/urin/);
+    }));
+    expect(input).not.toHaveProperty('anatomicalDifferentialHint');
+    const hints = assessAnatomicalDifferential(input.currentMessage).hints;
+    expect(hints[0]?.region).toContain('púbis');
+    expect(hints[0]?.possibleSpecialties).toContain('ortopedia');
+    expect(hints[0]?.possibleSpecialties).toContain('urologia');
+    expect(hints[0]?.distinguishBy).toMatch(/urin/);
   });
 
   it('mantém os cenários referenciados e exige evidência de vias urinárias', () => {

@@ -7,6 +7,10 @@ import { assessAnatomicalDifferential } from './anatomical-differential.js';
 
 type Care = ChatContext['care'];
 
+export function growthConcern(messages: string[]) {
+  return /\b(?:baixa estatura|nao (?:esta )?cresce(?:ndo)?|parou de crescer|crescimento (?:lento|atrasado)|atraso (?:no|de) crescimento|muito baix[oa] para a idade)\b/.test(normalize(messages.join(' ')));
+}
+
 /**
  * Conservative, domain-aware intake. This does not diagnose or exclude a condition.
  * Emergency detection must run before this function. Questions are deterministic,
@@ -36,15 +40,29 @@ export function adaptiveIntakeTopics(
   const unexplainedFever = /\bfebre\b/.test(text) &&
     !/\b(?:dor|dores|tosse|coriza|garganta|diarreia|vomito|urina)\b/.test(text);
 
+  const vagueGeneral = /\b(?:mal[ -]estar|passando mal|nao (?:estou|esta) bem|me sinto mal|cansaco|cansad[oa]|fadiga|indisposicao|fraqueza|enjoo|nausea|vomito|tosse|tossindo)\b/.test(text);
+  const localDiscomfort = /\b(?:coceira|cocando|inchaco|ardencia|desconforto|formigamento|dormencia)\b/.test(text);
+  const unqualifiedPain = symptomPain && /\b(?:ouvido|garganta|dente|olho|olhos)\b/.test(text);
+  const multipleDetails = symptomPain && /\b(?:ardencia|coceira|cocando|inchaco)\b/.test(text) &&
+    assessment.known.has('onset_duration');
+  const described = multipleDetails || assessment.known.has('pattern') || assessment.known.has('trigger') ||
+    assessment.known.has('associated_symptoms') || assessment.known.has('impact');
+
   let desired: ClarificationTopic[];
-  if (digestive) {
+  if (growthConcern(messages)) {
+    desired = ['height', 'prior_history'];
+  } else if (localDiscomfort && !assessment.known.has('location') && !vagueGeneral && !crossSystemSite) {
+    desired = ['location'];
+  } else if (digestive) {
     // Ask onset and associated warning signs before considering routine referral.
     desired = ['onset_duration', 'associated_symptoms'];
   } else if (crossSystemSite) {
     desired = ['onset_duration', 'associated_symptoms', 'trigger'];
   } else if (headache || abdomen || dizziness || pelvic) {
     desired = ['onset_duration', 'associated_symptoms', 'pattern'];
-  } else if (unexplainedFever) {
+  } else if (unexplainedFever || (vagueGeneral && !described) ||
+      ((localDiscomfort || unqualifiedPain) && !described &&
+        !/\b(?:ao urinar|para urinar|ao nadar|depois de nadar|diagnosticad[oa])\b/.test(text))) {
     desired = ['onset_duration', 'associated_symptoms'];
   } else {
     return [];
@@ -60,7 +78,7 @@ export function adaptiveIntakeTopics(
   // Do not repeat answered topics; ask one extra discriminating question only
   // when it would materially change the initial care destination.
   for (const answered of previous?.answeredTopics ?? []) known.add(answered);
-  if (known.has('onset_duration') && known.has('associated_symptoms') &&
+  if (!growthConcern(messages) && known.has('onset_duration') && known.has('associated_symptoms') &&
       (!crossSystemSite || known.has('trigger'))) return [];
 
   return clarificationQuestions({ ...assessment, known }, desired, previous);

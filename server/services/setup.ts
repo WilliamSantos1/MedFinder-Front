@@ -1,13 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { clinicDocumentSchema } from '../../shared/contracts.js';
-import type { AIProvider } from '../ai/provider.js';
+import { ProviderError, type AIProvider } from '../ai/provider.js';
 import type { Config } from '../config.js';
 import type { Database } from '../db/database.js';
 import { ingestDocument } from '../rag/ingest.js';
 import { catalogStatus } from './readiness.js';
 import { loadPublicCatalog } from './public-catalog.js';
-import { OllamaError } from '../ai/ollama.js';
 
 export async function setupConnected(
   db: Database,
@@ -16,7 +15,7 @@ export async function setupConnected(
   documentPath?: string,
 ) {
   if (provider.mode === 'demo')
-    throw new Error('Escolha AI_PROVIDER=ollama para IA local ou openai para a API paga.');
+    throw new Error('Escolha AI_PROVIDER=ollama, openrouter ou openai.');
   const documents = z
     .array(clinicDocumentSchema)
     .max(1000)
@@ -103,7 +102,7 @@ export async function checkSetup(
         ok: false,
         required: true,
         message:
-          provider.mode === 'ollama' && error instanceof OllamaError
+          error instanceof ProviderError
             ? error.message
             : 'Falha no teste de geração. Confira a configuração, modelos e conexão.',
       });

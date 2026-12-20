@@ -1,18 +1,30 @@
 import { randomUUID } from 'node:crypto';
-import { ZodError } from 'zod';
+import { appQuestion, asksReferralReason } from '../../shared/dialogue.js';
+import { OllamaError } from '../ai/ollama.js';
+import { reportedConcern } from '../domain/reported-concern.js';
+import { reviewedReply, reviewedPresentation } from '../domain/dialogue-wording.js';
 import {
   modelAnswerSchema,
   type ChatRequest,
   type ChatResponse,
   type Specialty,
 } from '../../shared/contracts.js';
-import type { AIProvider } from '../ai/provider.js';
+import {
+  ConsentRequiredError,
+  externalProvider,
+  ProviderError,
+  type AIProvider,
+} from '../ai/provider.js';
 import type { CatalogRepository } from '../db/catalog.js';
-import { detectUrgency } from '../domain/safety.js';
+import { detectUrgency, visualAlert } from '../domain/safety.js';
 import { normalize, redactIdentifiers } from '../domain/text.js';
 import { hasUnrecognizedInsurance, resolveInsurances } from '../domain/insurance.js';
-import { clearsInsuranceFilter, requestsSpecialtyWithoutClinics } from '../domain/language-intents.js';
-import { patientProfile } from '../domain/patient.js';
+import {
+  clearsInsuranceFilter,
+  requestsSpecialtyWithoutClinics,
+} from '../domain/language-intents.js';
+import { patientProfile, type PatientProfile } from '../domain/patient.js';
+import { formatAge, recallEpisode, rememberEpisode } from '../domain/episode-memory.js';
 import { careExplanation, earObjectConcern } from '../domain/care-explanation.js';
 import {
   assessDetail,
@@ -26,18 +38,42 @@ import {
   specialtyConfirmationRequest,
   toxicSubstanceAdviceRequest,
 } from '../domain/guardrails.js';
-import { broadFallbackId, routeComplaint } from '../domain/specialty-routing.js';
+import {
+  broadFallbackId,
+  isSocialMessage,
+  needsMainSymptom,
+  routeComplaint,
+} from '../domain/specialty-routing.js';
 import { isSupportedReferral, modelCandidateIds } from '../domain/referral-validation.js';
-import { selectEvidenceBackedReferral } from '../domain/referral-decision.js';
-import { currentReferralEvidence, symptomLedgerFromMessages, updateSymptomLedger } from '../domain/symptom-ledger.js';
-import { needsMusculoskeletalIntake } from '../domain/musculoskeletal-interview.js';
-import { adaptiveIntakeTopics } from '../domain/adaptive-interview.js';
+import { positiveEvidenceText } from '../domain/negated-evidence.js';
+import { skinCheck, skinFollowUpAlert, visibleSkinChanges } from '../domain/skin-presentation.js';
+import {
+  preferredSpecialtyId,
+  hasDiscriminatingDetails,
+  selectEvidenceBackedReferral,
+} from '../domain/referral-decision.js';
+import {
+  currentReferralEvidence,
+  symptomLedgerFromMessages,
+  updateSymptomLedger,
+} from '../domain/symptom-ledger.js';
+import {
+  needsMusculoskeletalIntake,
+  nonspecificBackPain,
+} from '../domain/musculoskeletal-interview.js';
+import { adaptiveIntakeTopics, growthConcern } from '../domain/adaptive-interview.js';
 import { assessAnatomicalDifferential } from '../domain/anatomical-differential.js';
-import { retrieveClinicalGuidance } from '../domain/clinical-guidance.js';
+import { interviewWording } from '../domain/interview-wording.js';
 import type { Retriever } from '../rag/retrieve.js';
 import type { SpecialtyResolver } from './specialty-resolver.js';
 import { catalogContext, routeCatalog, type CatalogIntent } from './chat-intent.js';
 
+function careName(specialty: Specialty) {
+  return specialty.id === 'clinica-medica' ? 'Clínico geral' : specialty.name;
+}
+
+type Processing = NonNullable<ChatResponse['processing']>;
+type ModelInput = Parameters<AIProvider['generate']>[0];
 const notice =
   'O MedFinder ajuda a encontrar atendimento e não substitui avaliação médica. A ausência de alerta não descarta uma urgência.';
 
@@ -151,25 +187,190 @@ export class ChatService {
     private readonly catalog: CatalogRepository,
     private readonly resolver: SpecialtyResolver,
     private readonly maxConcurrency = 4,
-    private readonly reportFailure: () => void = () => {},
+    private readonly reportFailure: (code: Processing['errorCode']) => void = () => {},
   ) {}
 
   async answer(request: ChatRequest): Promise<ChatResponse> {
     // Scope the clinical episode BEFORE safety, routing, confirmation or RAG.
     // A new person must never inherit symptoms, urgency or specialty from the previous patient.
+    const memoryQuestion = recallEpisode(request.message) !== null;
+    const presentation = appQuestion(request.message);
     const conversation = careConversation(request);
+    if (memoryQuestion && request.context?.episode) {
+      conversation.newEpisode = false;
+      conversation.history = request.context.episode.messages;
+      conversation.care = request.context.care;
+    }
+    // A greeting before the first complaint is part of the visible log only.
+    if (!request.context?.episode) {
+      conversation.history = conversation.history.filter(
+        (entry) => !appQuestion(entry) && !isSocialMessage(entry) && recallEpisode(entry) === null,
+      );
+    }
+    const activeRequest = conversation.newEpisode ? { ...request, context: undefined } : request;
+    const remembered = activeRequest.context?.episode;
+    const waitingAge = Boolean(
+      conversation.care?.questions.includes('age_group') ||
+      (remembered &&
+        remembered.ageYears === null &&
+        !remembered.adultReported &&
+        patientProfile(conversation.history).needsAge),
+    );
     const scopedMessages = [...conversation.history, request.message];
-    let activeRequest: ChatRequest = conversation.newEpisode
-      ? { ...request, context: undefined }
-      : request;
+    const patient = patientProfile(scopedMessages, waitingAge, remembered);
+    // "8 meses" is an age in this turn, not the duration of the symptom.
+    if (
+      waitingAge &&
+      patient.ageYears !== null &&
+      /^(?:\d+|[a-z]+(?: e [a-z]+)?) (?:mes(?:es)?|semanas?|dias?)[.! ]*$/.test(
+        normalize(request.message),
+      )
+    )
+      scopedMessages[scopedMessages.length - 1] =
+        request.message.replace(/[.! ]+$/, '') + ' de idade';
+
+    const recalledEpisode =
+      remembered ??
+      (memoryQuestion && conversation.history.length
+        ? rememberEpisode(conversation.history, patientProfile(conversation.history), null)
+        : undefined);
+    const recall = recallEpisode(request.message, recalledEpisode);
+    const processing: NonNullable<ChatResponse['processing']> = {
+      inference: 'skipped',
+      answerSource: 'system',
+      model: null,
+      elapsedMs: 0,
+      generatedQuestions: 0,
+      referralByModel: false,
+    };
+    const response = await this.answerTurn(
+      activeRequest,
+      conversation,
+      scopedMessages,
+      patient,
+      recall,
+      processing,
+    );
+    if (response.mode === 'safety') processing.answerSource = 'safety';
+    if (response.mode === 'catalog') processing.answerSource = 'catalog';
+    response.processing = processing;
+    if (response.context && response.mode !== 'safety') {
+      // Administrative and conversational detours must not change the patient,
+      // consume an interview answer, or replace the clinical recommendation.
+      const detour =
+        response.intent !== 'care_navigation' ||
+        specialtyConfirmationRequest(request.message) ||
+        recall !== null ||
+        Boolean(presentation) ||
+        processing.answerSource === 'memory' ||
+        response.context === request.context ||
+        isSocialMessage(request.message);
+      if (detour) {
+        if (recalledEpisode) response.context.episode = recalledEpisode;
+      } else {
+        if (
+          waitingAge &&
+          patient.ageYears !== null &&
+          response.context.care?.questions.length &&
+          response.status === 'needs_information'
+        ) {
+          const age = formatAge(patient.ageYears);
+          if (!response.answer.includes(age)) {
+            const alreadyAcknowledged = /^(?:entendi|compreendi|obrigad[oa])[.!]?$/.test(
+              normalize(response.answer),
+            );
+            response.answer =
+              'Entendi, ' +
+              age +
+              '.' +
+              (processing.answerSource === 'model' && !alreadyAcknowledged
+                ? ' ' + response.answer
+                : '');
+            if (alreadyAcknowledged) processing.answerSource = 'system';
+            if (processing.answerSource === 'model') processing.answerSource = 'mixed';
+          }
+        }
+        const failure = response.status === 'llm_unavailable';
+        // A failed attempt must not consume the pending question twice on retry.
+        if (failure && activeRequest.context?.care)
+          response.context.care = activeRequest.context.care;
+        const retained =
+          failure && remembered?.messages.at(-1) === request.message
+            ? conversation.history
+            : scopedMessages;
+        response.context.episode = rememberEpisode(
+          retained,
+          patient,
+          failure ? (remembered?.specialtyId ?? null) : (response.specialty?.id ?? null),
+        );
+        response.context.episode.previousReply = failure
+          ? remembered?.previousReply
+          : redactIdentifiers(response.answer).slice(0, 360);
+      }
+    }
+    return response;
+  }
+
+  private async answerTurn(
+    request: ChatRequest,
+    conversation: ReturnType<typeof careConversation>,
+    scopedMessages: string[],
+    patient: PatientProfile,
+    recall: string | null,
+    processing: NonNullable<ChatResponse['processing']>,
+  ): Promise<ChatResponse> {
+    const semanticFirst = this.provider.mode !== 'demo';
+    let activeRequest = request;
 
     // 1) Deterministic safety always wins and never waits for an LLM/RAG,
     // but it only evaluates the current clinical episode.
-    const urgency = detectUrgency(scopedMessages);
-    if (urgency) return safetyResponse(urgency);
+    const followUpAlert = !conversation.newEpisode
+      ? skinFollowUpAlert(conversation.care?.questionTexts, normalize(request.message))
+      : null;
+    const urgency =
+      followUpAlert === 'emergency'
+        ? followUpAlert
+        : (detectUrgency(scopedMessages) ?? followUpAlert);
+    if (urgency) {
+      const response = safetyResponse(urgency);
+      const visual = visualAlert(scopedMessages);
+      if (visual) {
+        const subject =
+          patient.relationship === 'mae'
+            ? 'sua mãe'
+            : patient.relationship === 'pai'
+              ? 'seu pai'
+              : null;
+        const sign =
+          visual === 'balance'
+            ? /\b(?:tontura|tont[ao])\b/.test(normalize(scopedMessages.join(' ')))
+              ? 'a alteração da visão junto com a tontura'
+              : 'a alteração da visão junto com a mudança de equilíbrio'
+            : 'a mudança súbita na visão';
+        response.answer =
+          (subject
+            ? 'No caso de ' + subject + ', ' + sign
+            : sign[0].toUpperCase() + sign.slice(1)) +
+          ' pode ser um sinal de emergência. Ligue para o SAMU 192 agora. Não espere por uma consulta ou por outra resposta do chat.';
+        response.sources.unshift({
+          id: 'ms-alertas-neurologicos',
+          publisher: 'Ministério da Saúde',
+          title: 'Sinais de alerta e atendimento imediato',
+          url: 'https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/a/avc/avc/',
+          excerpt:
+            'Mudanças na visão e no equilíbrio estão entre os sinais de alerta que exigem avaliação imediata.',
+          isDemo: false,
+        });
+      }
+      return response;
+    }
     if (scopedMessages.some(possibleMedicationPoisoning)) return medicationPoisoningResponse();
     if (toxicSubstanceAdviceRequest(request.message)) return toxicSubstanceBoundaryResponse();
-    if (medicationAdviceRequest(request.message, conversation.history))
+    if (
+      medicationAdviceRequest(request.message, conversation.history) ||
+      (!conversation.newEpisode &&
+        medicationAdviceRequest(request.message, request.history.slice(-1)))
+    )
       return medicationBoundaryResponse(activeRequest);
 
     if (earObjectConcern(scopedMessages)) {
@@ -189,16 +390,64 @@ export class ChatService {
       };
     }
 
-    // 2) Conversational confirmation reuses a specialty only inside the SAME clinical episode.
+    if (recall) {
+      processing.answerSource = 'memory';
+      return this.aside(request, recall);
+    }
+    const presentation = appQuestion(request.message);
+    if (presentation) return this.present(request, presentation, processing);
+    if (isSocialMessage(request.message)) {
+      const thanks = /obrigad|valeu/.test(normalize(request.message));
+      return this.aside(
+        request,
+        thanks
+          ? 'Por nada! Se precisar, estou por aqui.'
+          : conversation.care?.questions.length
+            ? 'Quando quiser, pode continuar de onde parou.'
+            : 'Certo. Posso ajudar com os sintomas ou com a busca por uma clínica.',
+      );
+    }
+
+    const referralId = request.context?.episode
+      ? request.context.episode.specialtyId
+      : request.context?.specialtyId;
+    const reason = asksReferralReason(request.message);
+    if (reason || (referralId && (await this.referencesReferral(request.message, referralId)))) {
+      processing.answerSource = 'memory';
+      return this.explain(request, referralId);
+    }
+    // An uncertain answer after a completed referral is not a new search.
     if (
       !conversation.newEpisode &&
-      specialtyConfirmationRequest(request.message) &&
-      activeRequest.context?.specialtyId
+      referralId &&
+      !conversation.care?.questions.length &&
+      /^(?:eu )?(?:nao sei(?: dizer| explicar| informar)?|nao lembro|nao tenho certeza)[.! ]*$/.test(
+        normalize(request.message),
+      )
     ) {
-      const specialty = await this.resolver.byId(activeRequest.context.specialtyId);
-      if (specialty && (specialty.id !== 'pediatria' ||
-          (patientProfile(scopedMessages, conversation.care?.askedTopics.includes('age_group')).ageYears !== null &&
-          patientProfile(scopedMessages, conversation.care?.askedTopics.includes('age_group')).ageYears! < 18)))
+      const previous = await this.resolver.byId(referralId);
+      if (previous) {
+        processing.answerSource = 'memory';
+        const focus = reportedConcern(
+          currentReferralEvidence(scopedMessages, symptomLedgerFromMessages(scopedMessages)),
+        );
+        const note =
+          previous.id === 'clinica-medica'
+            ? 'Você pode contar ao clínico geral o que percebeu, mesmo sem saber a causa.'
+            : 'Você pode descrever o que percebeu, mesmo sem saber a causa. A sugestão continua sendo ' +
+              previous.name +
+              (focus ? ' para avaliar ' + focus : '') +
+              '.';
+        return this.aside(request, note);
+      }
+    }
+    // 2) Conversational confirmation reuses a specialty only inside the SAME clinical episode.
+    if (!conversation.newEpisode && specialtyConfirmationRequest(request.message) && referralId) {
+      const specialty = await this.resolver.byId(referralId);
+      if (
+        specialty &&
+        (specialty.id !== 'pediatria' || (patient.ageYears !== null && patient.ageYears < 18))
+      )
         return {
           ...empty(),
           urgency: 'routine',
@@ -207,25 +456,42 @@ export class ChatService {
           context: activeRequest.context ?? null,
           specialty: {
             ...specialty,
+            name: careName(specialty),
             reason:
               'A área continua sendo a sugestão de navegação com base no relato já informado; isso não confirma um diagnóstico.',
           },
-          answer: `Com base nas informações já fornecidas, ${specialty.name} continua sendo a área sugerida para avaliação. A confirmação da causa depende de uma avaliação profissional presencial.`,
+          answer:
+            specialty.id === 'clinica-medica'
+              ? 'Para uma primeira avaliação do conjunto dos sintomas, sugiro um clínico geral.'
+              : `Com base nas informações já fornecidas, ${specialty.name} continua sendo a área sugerida para avaliação. A confirmação da causa depende de uma avaliação profissional presencial.`,
         };
     }
 
     if (
+      !semanticFirst &&
       specialtyConfirmationRequest(request.message) &&
-      activeRequest.context?.specialtyId === 'pediatria' &&
+      referralId === 'pediatria' &&
       !conversation.newEpisode
     ) {
-      const currentPatient = patientProfile(scopedMessages, conversation.care?.askedTopics.includes('age_group'));
-      if (currentPatient.ageYears === null) return this.clarificationResponse(
-        activeRequest, conversation.care, ['age_group'], true, scopedMessages.join('\n'),
-      );
-      if (currentPatient.ageYears >= 18) {
+      if (patient.ageYears === null)
+        return this.clarificationResponse(
+          activeRequest,
+          conversation.care,
+          ['age_group'],
+          true,
+          scopedMessages.join('\n'),
+        );
+      if (patient.ageYears >= 18) {
         const general = await this.resolver.byId('clinica-medica');
-        if (general) return this.specialtyAnswer(activeRequest, general, scopedMessages, 'uncertain', this.provider.mode, 'fallback');
+        if (general)
+          return this.specialtyAnswer(
+            activeRequest,
+            general,
+            scopedMessages,
+            'uncertain',
+            this.provider.mode,
+            'fallback',
+          );
       }
     }
 
@@ -237,15 +503,17 @@ export class ChatService {
     // Persist symptom status per patient and use ONLY still-active facts to
     // score referrals. A resolved eye complaint must never anchor the next
     // recommendation to Oftalmologia when the remaining issue is nasal.
-    const previousSymptoms = activeRequest.context?.symptomState ??
-      symptomLedgerFromMessages(conversation.history);
+    const previousSymptoms =
+      activeRequest.context?.symptomState ?? symptomLedgerFromMessages(conversation.history);
     const symptomState = updateSymptomLedger(previousSymptoms, request.message);
     const currentEvidence = currentReferralEvidence(scopedMessages, symptomState);
     activeRequest = {
       ...activeRequest,
       context: {
         ...(activeRequest.context ?? {
-          specialtyId: null, clinicIds: [], city: activeRequest.city,
+          specialtyId: null,
+          clinicIds: [],
+          city: activeRequest.city,
           insurance: activeRequest.insurance,
         }),
         symptomState,
@@ -256,10 +524,19 @@ export class ChatService {
     // Record only a genuine clinical follow-up after catalog intent was ruled out.
     // Preserve answers to questions within this episode. A simple "não" is
     // evidence only for an associated-signs question that was actually asked.
+    const missingComplaint = needsMainSymptom(scopedMessages);
+    // Once the symptom is described, start the clinical interview with its own
+    // budget. An age and a location alone must never exhaust that budget.
+    if (!missingComplaint && conversation.care?.questions.includes('main_symptom')) {
+      conversation.care = undefined;
+      activeRequest.context = { ...activeRequest.context!, care: undefined };
+    }
     const priorCare = conversation.care;
     const reply = normalize(request.message);
     if (priorCare?.questions.length) {
-      const isNo = /^(?:nao|nao tenho|nenhum|nenhuma|nada|nenhum deles|nenhuma delas)[.! ]*$/.test(reply);
+      const isNo = /^(?:nao|nao tenho|nenhum|nenhuma|nada|nenhum deles|nenhuma delas)[.! ]*$/.test(
+        reply,
+      );
       // A user may answer two questions in one message: "começou hoje. não".
       // A stand-alone negative after punctuation answers the associated-signs
       // question instead of forcing another identical round of questions.
@@ -267,41 +544,61 @@ export class ChatService {
       const isYes = /^(?:sim|sim tenho|tenho sim)[.! ]*$/.test(reply);
       const explicitKnown = assessDetail([request.message]).known;
       const responded = priorCare.questions.filter((topic) =>
-        explicitKnown.has(topic) || (topic === 'associated_symptoms' && (isNo || finalStandaloneNo)) ||
-        (topic === 'age_group' && /^(?:\d{1,3}|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)[.! ]*$/.test(reply)),
+        topic === 'age_group'
+          ? patient.ageYears !== null || patient.adultReported
+          : explicitKnown.has(topic) ||
+            (topic === 'associated_symptoms' && (isNo || finalStandaloneNo)) ||
+            ((isNo || isYes) &&
+              priorCare.questions.length === 1 &&
+              ['prior_history', 'trigger', 'impact'].includes(topic)),
       );
       const care = {
         ...priorCare,
         answeredTopics: [...new Set([...(priorCare.answeredTopics ?? []), ...responded])],
-        interview: [...(priorCare.interview ?? []), {
-          topics: priorCare.questions,
-          answer: redactIdentifiers(request.message),
-        }].slice(-3),
+        interview: [
+          ...(priorCare.interview ?? []),
+          {
+            topics: priorCare.questions,
+            answer: redactIdentifiers(request.message).slice(0, 2000),
+          },
+        ].slice(-3),
       };
       conversation.care = care;
-      if (activeRequest.context) activeRequest = {
-        ...activeRequest, context: { ...activeRequest.context, care },
-      };
+      if (activeRequest.context)
+        activeRequest = {
+          ...activeRequest,
+          context: { ...activeRequest.context, care },
+        };
 
       // The user affirmed at least one warning sign, but did not identify it.
       // Clarify rather than assuming "no symptoms" or offering elective clinics.
-      if (isYes && priorCare.questions.includes('associated_symptoms')) {
+      if (
+        isYes &&
+        priorCare.questions.includes('associated_symptoms') &&
+        (!semanticFirst || priorCare.round >= 3)
+      ) {
         if (priorCare.round >= 3) return safetyResponse('prompt');
         const question = /\b(?:costas|coluna|lombar)\b/.test(normalize(scopedMessages.join(' ')))
           ? 'Qual dos sinais você percebeu: fraqueza ou dormência nas pernas, febre, alteração para urinar/evacuar ou outro?'
           : 'Qual dos sintomas associados você percebeu? Descreva qual deles.';
         return {
-          ...empty(), status: 'needs_information', urgency: 'uncertain', mode: this.provider.mode,
+          ...empty(),
+          status: 'needs_information',
+          urgency: 'uncertain',
+          mode: this.provider.mode,
           answer: 'Preciso saber qual sinal apareceu antes de indicar o atendimento.',
           questions: [question],
-          context: { ...activeRequest.context!, care: {
-            ...care, round: Math.min(3, care.round + 1),
-            questions: ['associated_symptoms'],
-          } },
+          context: {
+            ...activeRequest.context!,
+            care: {
+              ...care,
+              round: Math.min(3, care.round + 1),
+              questions: ['associated_symptoms'],
+            },
+          },
         };
       }
     }
-
 
     // A plan written alongside a symptom must filter the clinically selected specialty as well.
     const meta = await this.catalog.metadata();
@@ -346,10 +643,6 @@ export class ChatService {
           : activeRequest.insurance || activeRequest.context?.insurance || '',
     };
 
-    const patient = patientProfile(
-      scopedMessages,
-      conversation.care?.askedTopics.includes('age_group'),
-    );
     const routing = routeComplaint(scopedMessages, patient, currentEvidence);
     const hasPendingAge = Boolean(patient.needsAge && patient.ageYears === null);
 
@@ -358,8 +651,11 @@ export class ChatService {
     // ORIGINAL clinical evidence without treating the requested specialty as
     // a symptom. Do not inherit a three-round fallback as a final judgment.
     const referralChallenge =
-      /\b(?:nao seria|seria|nao e|acha que|poderia ser|por que nao|porque nao)\b.{0,75}\b(?:indicado|indicada|adequado|adequada|melhor|especialidade|especialista)\b/.test(reply);
+      /\b(?:nao seria|seria|nao e|acha que|poderia ser|por que nao|porque nao)\b.{0,75}\b(?:indicado|indicada|adequado|adequada|melhor|especialidade|especialista)\b/.test(
+        reply,
+      );
     if (
+      !semanticFirst &&
       referralChallenge &&
       !conversation.newEpisode &&
       conversation.history.length > 0 &&
@@ -374,7 +670,11 @@ export class ChatService {
           const missing = adaptiveIntakeTopics(conversation.history).slice(0, 2);
           if (missing.length) {
             const clarification = this.clarificationResponse(
-              activeRequest, undefined, missing, false, conversation.history.join('\n'),
+              activeRequest,
+              undefined,
+              missing,
+              false,
+              conversation.history.join('\n'),
               this.provider.mode,
             );
             clarification.answer =
@@ -383,12 +683,21 @@ export class ChatService {
             return clarification;
           }
           return this.specialtyAnswer(
-            activeRequest, proposed, conversation.history, 'routine', this.provider.mode, 'medium',
+            activeRequest,
+            proposed,
+            conversation.history,
+            'routine',
+            this.provider.mode,
+            'medium',
           );
         }
         const clarification = this.clarificationResponse(
-          activeRequest, undefined, ['associated_symptoms'], false,
-          conversation.history.join('\n'), this.provider.mode,
+          activeRequest,
+          undefined,
+          ['associated_symptoms'],
+          false,
+          conversation.history.join('\n'),
+          this.provider.mode,
         );
         clarification.answer =
           `Não tenho evidências suficientes no relato para priorizar ${proposed.name}. ` +
@@ -397,46 +706,86 @@ export class ChatService {
       }
     }
 
-    if (routing.socialOnly && activeRequest.context)
-      return {
-        ...empty(),
-        status: 'ok',
-        urgency: 'routine',
-        mode: this.provider.mode,
-        context: activeRequest.context,
-        answer:
-          'Certo! Posso continuar com as clínicas indicadas, consultar outro convênio ou ajudar com uma nova queixa.',
-      };
-    if (routing.socialOnly || !routing.healthComplaint)
+    if (
+      missingComplaint &&
+      !hasPendingAge &&
+      (!semanticFirst || (conversation.care?.round ?? 0) >= 3)
+    )
+      return this.askSymptom(activeRequest, conversation.care, scopedMessages);
+    if (!semanticFirst && (routing.socialOnly || !routing.healthComplaint))
       return this.describeComplaintResponse(activeRequest);
 
     // Never infer a child's age from the caregiver or another episode.
-    if (hasPendingAge) return this.clarificationResponse(
-      activeRequest, conversation.care, ['age_group'], true, scopedMessages.join('\n'),
-    );
+    const missingAge = (): ChatResponse => {
+      return {
+        ...empty(),
+        status: 'needs_information',
+        urgency: 'uncertain',
+        mode: this.provider.mode,
+        context: activeRequest.context ?? null,
+        answer:
+          'Sem saber a faixa etária, não consigo indicar uma especialidade com segurança. Se puder, informe a idade aproximada ou diga se é uma pessoa adulta. Caso contrário, procure orientação presencial em uma unidade de saúde.',
+      };
+    };
+    if (!semanticFirst && hasPendingAge && (conversation.care?.round ?? 0) >= 3)
+      return missingAge();
+    if (!semanticFirst && hasPendingAge)
+      return this.clarificationResponse(
+        activeRequest,
+        conversation.care,
+        ['age_group'],
+        true,
+        scopedMessages.join('\n'),
+      );
 
-    // In Ollama/OpenAI modes, the model interprets every new clinical complaint,
-    // including the very first message. The lexical router supplies safety and
-    // fallback hints, but never replaces the semantic model on a clear symptom.
-    // The offline demo mode deliberately retains its predictable fast-path.
-    const semanticFirst = this.provider.mode !== 'demo';
+    const preferred = preferredSpecialtyId(routing, patient);
+    const evidence = positiveEvidenceText(currentEvidence);
+    const skin = preferred === 'dermatologia' && visibleSkinChanges(evidence);
+    const check =
+      skin && !hasPendingAge && !referralId && (conversation.care?.round ?? 0) < 3
+        ? skinCheck(evidence, normalize(request.message), conversation.care?.questionTexts)
+        : null;
+    if (check) {
+      const response = this.clarificationResponse(
+        activeRequest,
+        conversation.care,
+        ['associated_symptoms'],
+        false,
+        currentEvidence,
+      );
+      response.answer = check.answer;
+      response.questions = [check.question];
+      if (response.context?.care) response.context.care.questionTexts = response.questions;
+      return response;
+    }
+
+    // Deterministic early referrals below are confined to the explicit demo.
 
     // 4) Localized pain is NOT a diagnosis. For an under-described back, foot,
     // shoulder, knee, etc. first collect onset, relevant associated signs and
     // what triggered it. The deterministic high-score shortcut must not skip
     // these clinically useful questions.
-    const musculoskeletal = needsMusculoskeletalIntake(scopedMessages);
-    const intakeTopics = adaptiveIntakeTopics(scopedMessages, conversation.care);
+    const musculoskeletal = !skin && needsMusculoskeletalIntake(scopedMessages);
+    const intakeTopics = skin ? [] : adaptiveIntakeTopics(scopedMessages, conversation.care);
     // Cross-system anatomy is a reason to ask discriminating questions, NOT a
-    // reason to silently bypass the semantic model. In Ollama/OpenAI mode the
+    // reason to silently bypass the semantic model. In generative mode the
     // model still interprets the very first complaint; the backend constrains
     // the output and asks required questions before any elective referral.
     // Demo mode keeps its deterministic, offline intake without an LLM.
     const unresolvedAnatomy = assessAnatomicalDifferential(currentEvidence).unresolved;
-    if (!semanticFirst && unresolvedAnatomy && intakeTopics.length && (conversation.care?.round ?? 0) < 3) {
+    if (
+      !semanticFirst &&
+      unresolvedAnatomy &&
+      intakeTopics.length &&
+      (conversation.care?.round ?? 0) < 3
+    ) {
       return this.clarificationResponse(
-        activeRequest, conversation.care, intakeTopics, false,
-        scopedMessages.join('\n'), this.provider.mode,
+        activeRequest,
+        conversation.care,
+        intakeTopics,
+        false,
+        scopedMessages.join('\n'),
+        this.provider.mode,
       );
     }
     if (intakeTopics.length && !semanticFirst)
@@ -452,21 +801,44 @@ export class ChatService {
     // to erase a well-supported specialist recommendation. When the patient
     // has answered nothing discriminating ("não sei" repeatedly), retain a
     // cautious general destination without asking the LLM to hallucinate.
-    const knownDetails = assessDetail(scopedMessages).known;
+    const assessment = assessDetail(scopedMessages);
+    const knownDetails = assessment.known;
     const answeredDetails = new Set(conversation.care?.answeredTopics ?? []);
-    const hasTimingOrCause = knownDetails.has('onset_duration') ||
-      knownDetails.has('trigger') || answeredDetails.has('onset_duration') ||
+    const hasTimingOrCause =
+      knownDetails.has('onset_duration') ||
+      knownDetails.has('trigger') ||
+      answeredDetails.has('onset_duration') ||
       answeredDetails.has('trigger');
-    const hasClinicalContext = knownDetails.has('associated_symptoms') ||
-      knownDetails.has('pattern') || answeredDetails.has('associated_symptoms') ||
+    const hasClinicalContext =
+      knownDetails.has('associated_symptoms') ||
+      knownDetails.has('pattern') ||
+      answeredDetails.has('associated_symptoms') ||
       answeredDetails.has('pattern');
-    if ((conversation.care?.round ?? 0) >= 3 && !hasTimingOrCause && !hasClinicalContext) {
+    const missingSigns =
+      conversation.care?.askedTopics.includes('associated_symptoms') &&
+      !knownDetails.has('associated_symptoms') &&
+      !answeredDetails.has('associated_symptoms');
+    const incompleteAtLimit =
+      (conversation.care?.round ?? 0) >= 3 &&
+      ((!hasTimingOrCause && !hasClinicalContext) || missingSigns);
+    const known = new Set([...knownDetails, ...answeredDetails]);
+    if (patient.ageYears !== null || patient.adultReported) known.add('age_group');
+    const enoughEvidence =
+      preferred && (!incompleteAtLimit || hasDiscriminatingDetails(routing, known));
+    if (!semanticFirst && incompleteAtLimit && !enoughEvidence) {
       const broad = await this.resolver.byId(broadFallbackId(patient));
       if (broad) {
         const response = await this.specialtyAnswer(
-          activeRequest, broad, scopedMessages, 'uncertain', this.provider.mode, 'fallback',
+          activeRequest,
+          broad,
+          scopedMessages,
+          'uncertain',
+          this.provider.mode,
+          'fallback',
         );
-        response.answer = `Ainda faltam informações para indicar com segurança uma especialidade específica. ${response.answer}`;
+        if (broad.id === 'clinica-medica' && response.status === 'ok')
+          response.answer =
+            'Ainda faltam informações para escolher uma única especialidade. Um clínico geral pode fazer a primeira avaliação.';
         return response;
       }
     }
@@ -474,12 +846,20 @@ export class ChatService {
     // Fully described, straightforward complaints can still use fast-path.
     // After an interactive intake, give the semantic model a chance to check
     // the candidate specialty instead of blindly forcing the body-location rule.
-    const needsSemanticReview = Boolean(conversation.care?.round) && (
-      musculoskeletal || /\b(?:tontura|vertigem|cefaleia|dor de cabeca|dor na barriga|dor abdominal|dor no estomago)\b/.test(
-        normalize(scopedMessages.join(' ')),
-      )
-    );
-    if (routing.deterministicId && !needsSemanticReview && !semanticFirst) {
+    const needsSemanticReview =
+      Boolean(conversation.care?.round) &&
+      (musculoskeletal ||
+        /\b(?:tontura|vertigem|cefaleia|dor de cabeca|dor na barriga|dor abdominal|dor no estomago)\b/.test(
+          normalize(scopedMessages.join(' ')),
+        ));
+    const pediatricBackPain =
+      patient.ageYears !== null &&
+      patient.ageYears < 18 &&
+      nonspecificBackPain(scopedMessages) &&
+      !routing.candidates.some(
+        ({ id }) => !['ortopedia', 'pediatria', 'clinica-medica'].includes(id),
+      );
+    if (routing.deterministicId && !needsSemanticReview && !semanticFirst && !pediatricBackPain) {
       const specialty = await this.resolver.byId(routing.deterministicId);
       if (specialty)
         return this.specialtyAnswer(
@@ -495,10 +875,9 @@ export class ChatService {
     // 5) Truly underspecified complaints use the router's discriminating question.
     // Medium-confidence overlap (for example dizziness) gets a short interview of at most
     // two useful questions. If the user answers only one, the other may be retried once.
-    const assessment = assessDetail(scopedMessages);
     const requestedTopics = routing.needsClarification
       ? routing.clarificationTopics
-      : routing.confidence === 'medium' && routing.candidates.length > 1
+      : !preferred && routing.confidence === 'medium' && routing.candidates.length > 1
         ? (['onset_duration', 'associated_symptoms'] as const)
         : [];
     const topics = requestedTopics.length
@@ -514,13 +893,13 @@ export class ChatService {
         scopedMessages.join('\n'),
       );
 
-    // 6) The semantic model runs from the first complaint but cannot choose
-    // arbitrary specialties whenever the current patient already supplied
-    // independent anatomical/symptom evidence. Provide only plausible first
-    // referrals and a general entry point. For genuinely unfamiliar terms,
-    // permit the model to read the full taxonomy, then validate its output
-    // independently before showing any clinic.
-    const evidenceIds = modelCandidateIds(routing, patient);
+    // Constrain both the prompt and its output to the same plausible areas.
+    const supported = modelCandidateIds(routing, patient);
+    const evidenceIds = pediatricBackPain
+      ? ['pediatria']
+      : enoughEvidence
+        ? supported?.filter((id) => id !== 'clinica-medica' && id !== 'pediatria')
+        : supported;
     let specialties = evidenceIds?.length
       ? await this.resolver.listByIds(evidenceIds)
       : await this.resolver.list();
@@ -532,210 +911,520 @@ export class ChatService {
     // Pediatria is never a valid default for an unknown-age or adult patient.
     // It cannot be inferred merely from a relative or a previous conversation.
     const requestedPediatrics = /\b(?:pediatra|pediatria)\b/.test(normalize(request.message));
-    if (patient.adultReported || (patient.ageYears !== null && patient.ageYears >= 18) || (patient.ageYears === null && !requestedPediatrics)) {
+    if (
+      patient.adultReported ||
+      (patient.ageYears !== null && patient.ageYears >= 18) ||
+      (patient.ageYears === null && !requestedPediatrics)
+    ) {
       specialties = specialties.filter((candidate) => candidate.id !== 'pediatria');
     }
     if (!specialties.length) {
       const general = await this.resolver.byId(broadFallbackId(patient));
       if (general) specialties = [general];
     }
-    // A careful general/adult intake remains possible even when a body-location
-    // rule is strongly weighted; never force a specialty on insufficient evidence.
-    if (needsSemanticReview && !specialties.some((candidate) => candidate.id === 'clinica-medica')) {
-      const general = await this.resolver.byId('clinica-medica');
-      if (general) specialties.push(general);
-    }
-
-    // OpenAI is optional and consent-gated only when we are actually about to call it.
-    if (this.provider.mode === 'openai' && !request.consent)
-      throw Object.assign(new Error('Autorize o envio à OpenAI antes de continuar.'), {
-        statusCode: 400,
-      });
+    // Local alerts, memory and directory queries precede external consent.
+    const external = externalProvider(this.provider.mode);
+    if (external && !request.consent) throw new ConsentRequiredError(external);
 
     // An overloaded local model must not turn a guess from keywords into an
     // apparently model-validated specialist recommendation.
     if (this.inFlight >= this.maxConcurrency)
       return semanticFirst
-        ? this.semanticUnavailable(activeRequest, scopedMessages, conversation.care, intakeTopics, topics)
+        ? this.semanticUnavailable(
+            activeRequest,
+            processing,
+            new OllamaError(
+              'busy',
+              'Ainda estou processando outra mensagem. Aguarde alguns segundos e envie de novo.',
+            ),
+          )
         : this.fallbackNavigation(activeRequest, scopedMessages, patient, routing.fallbackId);
 
-    this.inFlight++;
-    try {
-      let output: unknown;
-      try {
-        output = await this.provider.generate({
-          message: redactIdentifiers(request.message),
-          history: conversation.history.slice(-6).map(redactIdentifiers),
-          specialties,
-          previousQuestions: (conversation.care?.questions ?? []).map((topic) =>
-            questionText(topic, scopedMessages.join('\n')),
-          ),
-          patient,
-          clinicalGuidance: retrieveClinicalGuidance([currentEvidence]),
-          navigationHints: routing.candidates.slice(0, 4).map((candidate, index) => ({
-            specialtyId: candidate.id,
-            reason: candidate.reason.slice(0, 160),
-            relativePriority: index === 0 ? 'primary' as const : 'alternative' as const,
-          })),
-          interview: conversation.care?.interview ?? [],
-        });
-      } catch {
-        this.reportFailure();
-        return semanticFirst
-          ? this.semanticUnavailable(activeRequest, scopedMessages, conversation.care, intakeTopics, topics)
-          : this.fallbackNavigation(activeRequest, scopedMessages, patient, routing.fallbackId);
-      }
-
-      const parsed = modelAnswerSchema.safeParse(output);
-      if (!parsed.success) {
-        this.reportFailure();
-        return semanticFirst
-          ? this.semanticUnavailable(activeRequest, scopedMessages, conversation.care, intakeTopics, topics)
-          : this.fallbackNavigation(activeRequest, scopedMessages, patient, routing.fallbackId);
-      }
-
-      const draft = parsed.data;
-      if (draft.urgency === 'emergency' || draft.urgency === 'prompt')
-        return safetyResponse(draft.urgency);
-
-      // The model selects topics, but the backend controls the text and makes
-      // sure sparse musculoskeletal, pelvic and systemic complaints receive a
-      // meaningful interview even if a small model prematurely names a specialty.
-      const requestedTopics = [...new Set(draft.questions)];
-      const known = assessDetail(scopedMessages).known;
-      for (const answered of conversation.care?.answeredTopics ?? []) known.add(answered);
-      const asked = new Set(conversation.care?.askedTopics ?? []);
-      const canAsk = (conversation.care?.round ?? 0) < 3;
-      const viable = requestedTopics.filter((topic) => !known.has(topic) && !asked.has(topic));
-      const required = [...new Set([
-        ...(patient.needsAge ? (['age_group'] as const) : []),
-        ...intakeTopics,
-        ...topics,
-      ])].filter(
-        // A user may clarify the body region while accidentally skipping the
-        // onset/red-flag questions. Retry the still-unanswered questions ONCE,
-        // rather than inventing a specialty after one unrelated reply.
-        (topic) => !known.has(topic) && (
-          !asked.has(topic) ||
-          ((conversation.care?.round ?? 0) < 2 && conversation.care?.questions.includes(topic))
-        ),
-      );
-      if (canAsk && semanticFirst && required.length) {
-        // Prefer model-chosen relevant topics when they overlap the safety-aware
-        // intake, but do not let the model skip missing essential facts.
-        const prioritized = [
-          ...viable.filter((topic) => required.includes(topic)),
-          ...required,
-        ];
-        const selected = [...new Set(prioritized)].slice(0, 2);
-        return this.clarificationResponse(
-          activeRequest,
-          conversation.care,
-          selected,
-          selected.includes('age_group'),
-          scopedMessages.join('\n'),
-          this.provider.mode,
-        );
-      }
-      // For unfamiliar symptoms with no dictionary match, let the model ask
-      // a focused missing question instead of guessing from a body-part word.
-      if (canAsk && viable.length && (semanticFirst || !draft.specialty || Boolean(conversation.care?.round))) {
-        const selected = viable.slice(0, 2);
-        return this.clarificationResponse(
-          activeRequest,
-          conversation.care,
-          selected,
-          selected.includes('age_group'),
-          scopedMessages.join('\n'),
-          this.provider.mode,
-        );
-      }
-
-      let specialty: Specialty | null = null;
-      if (draft.specialty) {
-        const match = await this.resolver.resolve(draft.specialty.name);
-        const allowedIds = new Set(specialties.map((candidate) => candidate.id));
-        if (match.status === 'resolved' && match.specialty && allowedIds.has(match.specialty.id))
-          specialty = match.specialty;
-      }
-
-      // Mandatory independent referral validation for EVERY confidence level,
-      // not just 'high'. A known but unrelated specialty (e.g. Ortopedia for
-      // nasal congestion/fever) must never become a list of unrelated clinics.
-      // Unknown new symptoms are interpreted by the model, but a specialty
-      // without independently supported clinical evidence is not asserted.
-      if (specialty && !isSupportedReferral(specialty.id, routing, patient)) {
-        specialty = null;
-      }
-
-      // A pediatric suggestion cannot override an explicitly adult patient. Recover to the broad
-      // adult entry point instead of displaying an invalid model choice.
-      if (
-        specialty?.id === 'pediatria' &&
-        (patient.adultReported || (patient.ageYears !== null && patient.ageYears >= 18) || (patient.ageYears === null && !requestedPediatrics))
-      ) specialty = null;
-
-      // Reconcile model output with independently supported, discriminating
-      // clinical evidence. Do not let a malformed/off-shortlist model response
-      // erase a strongly evidenced referral and force Clínica Médica.
-      // Conversely, ambiguous one-word complaints retain broad entry care.
-      const decision = selectEvidenceBackedReferral(
-        routing,
+    const canAsk = (conversation.care?.round ?? 0) < 3;
+    const unclearSign =
+      priorCare?.questions.includes('associated_symptoms') &&
+      /^(?:sim|sim tenho|tenho sim)[.! ]*$/.test(reply);
+    const required = hasPendingAge
+      ? (['age_group'] as const)
+      : missingComplaint
+        ? (['main_symptom'] as const)
+        : unclearSign
+          ? (['associated_symptoms'] as const)
+          : [...new Set([...intakeTopics, ...topics])].filter((topic) => !known.has(topic));
+    const readyForSpecialist = Boolean(
+      enoughEvidence &&
+      !required.length &&
+      !pediatricBackPain &&
+      !missingComplaint &&
+      !hasPendingAge &&
+      !unclearSign,
+    );
+    const concern = reportedConcern(currentEvidence);
+    const inference = await this.infer(
+      {
+        reportedConcern: concern,
+        message: redactIdentifiers(request.message),
+        previousReply: request.context?.episode?.previousReply
+          ? redactIdentifiers(request.context.episode.previousReply)
+          : undefined,
+        history: conversation.history.map(redactIdentifiers),
+        symptomState,
+        previousSpecialtyId: referralId ?? null,
+        specialties: missingComplaint ? [] : specialties,
+        initialDetailsComplete:
+          readyForSpecialist ||
+          (!required.length &&
+            !hasPendingAge &&
+            !missingComplaint &&
+            routing.healthComplaint &&
+            ((known.has('onset_duration') && hasClinicalContext) ||
+              (known.has('trigger') && known.has('associated_symptoms'))) &&
+            routing.candidates.length > 0 &&
+            !request.message.includes('?')),
+        previousQuestions: (
+          conversation.care?.questionTexts ??
+          (conversation.care?.questions ?? []).map((topic) =>
+            questionText(topic, conversation.history.join('\n')),
+          )
+        ).map(redactIdentifiers),
         patient,
-        specialty?.id ?? null,
-        assessDetail(scopedMessages).known,
-      );
-      if (decision.specialtyId !== specialty?.id) {
-        specialty = decision.specialtyId
-          ? await this.resolver.byId(decision.specialtyId)
-          : null;
-      }
-      if (!specialty) {
-        const fallback = await this.resolver.byId(broadFallbackId(patient));
-        if (!fallback) return this.describeComplaintResponse(activeRequest, this.provider.mode);
-        specialty = fallback;
-      }
-
-      return this.specialtyAnswer(
-        activeRequest,
-        specialty,
-        scopedMessages,
-        draft.urgency === 'uncertain' ? 'routine' : draft.urgency,
-        this.provider.mode,
-        routing.confidence,
-      );
-    } catch (error) {
-      // Schema/JSON errors from provider adapters are contained and converted to navigation.
-      if (error instanceof ZodError || error instanceof SyntaxError) this.reportFailure();
+        requiredTopics: canAsk ? required.slice(0, 2) : [],
+        answeredTopics: [...known],
+        roundsRemaining: Math.max(0, 3 - (conversation.care?.round ?? 0)),
+        interview: (conversation.care?.interview ?? []).map(({ topics, answer }) => ({
+          topics,
+          answer: redactIdentifiers(answer),
+        })),
+      },
+      processing,
+    );
+    if (!inference.ok)
       return semanticFirst
-        ? this.semanticUnavailable(activeRequest, scopedMessages, conversation.care, intakeTopics, topics)
+        ? this.semanticUnavailable(activeRequest, processing, inference.error)
         : this.fallbackNavigation(activeRequest, scopedMessages, patient, routing.fallbackId);
+
+    const draft = inference.draft;
+    if (draft.urgency === 'emergency' || draft.urgency === 'prompt')
+      return safetyResponse(draft.urgency);
+
+    // A paraphrase can be recognized by the model. Only the current episode,
+    // never a generated number or generated catalog data, supplies the answer.
+    if (
+      semanticFirst &&
+      draft.intent &&
+      draft.intent !== 'care' &&
+      !routeComplaint([request.message], patientProfile([request.message])).candidates.length &&
+      /[?]|^(?:me |voce |como |qual |quanto|lembra|por que|pq |o que |resum)/.test(reply) &&
+      !/\b(?:dor|febre|coceira|falta de ar|vomit\w*|sangue|tontura|diarreia|tosse|inchaco|hoje|ontem)\b/.test(
+        reply,
+      )
+    ) {
+      if (
+        (draft.intent === 'recall_age' && /\b(?:idade|anos?|meses)\b/.test(reply)) ||
+        (draft.intent === 'recap' &&
+          /\b(?:falei|disse|contei|resumo|sintomas|relato|conversa)\b/.test(reply))
+      ) {
+        processing.answerSource = 'memory';
+        const query = draft.intent === 'recap' ? 'O que eu contei?' : 'Qual a idade?';
+        return this.aside(request, recallEpisode(query, request.context?.episode)!);
+      }
+      if (draft.intent === 'explain' && referralId) {
+        processing.answerSource = 'memory';
+        return this.explain(request, referralId);
+      }
+      if (draft.intent === 'about' && /\b(?:medfinder|app|aplicativo|voce)\b/.test(reply))
+        return this.aside(request, this.about());
+      if (draft.intent === 'other' && !routing.healthComplaint)
+        return this.aside(request, this.about());
+    }
+    const useReply = (response: ChatResponse) => {
+      // A model may leave the subject in the structured specialty field.
+      // Supply it only if that same suggestion passed the referral checks.
+      const addSubject =
+        response.specialty &&
+        processing.referralByModel &&
+        /^pode (?:avaliar|investigar|examinar) /i.test(draft.reply ?? '');
+      const candidate = addSubject
+        ? 'A ' +
+          response.specialty!.name +
+          ' ' +
+          draft.reply![0].toLowerCase() +
+          draft.reply!.slice(1)
+        : draft.reply;
+      const line = reviewedReply(
+        candidate,
+        currentEvidence,
+        patient,
+        response.specialty,
+        request.context?.episode?.previousReply,
+      );
+      const namedOnly = missingComplaint && /\bcabeca\b/.test(normalize(currentEvidence));
+      if (
+        line &&
+        (!namedOnly || /\bcabeca\b/.test(normalize(line))) &&
+        semanticFirst &&
+        response.status !== 'no_matching_clinics'
+      ) {
+        response.answer = /[.!]$/.test(line) ? line : line + '.';
+        processing.answerSource = addSubject ? 'mixed' : 'model';
+      }
+      return response;
+    };
+    const clarify = (selected: Parameters<typeof questionText>[0][]) => {
+      const response = this.clarificationResponse(
+        activeRequest,
+        conversation.care,
+        selected,
+        selected.includes('age_group'),
+        scopedMessages.join('\n'),
+        this.provider.mode,
+      );
+      if (!semanticFirst) return response;
+      response.questions = selected.map((topic, index) => {
+        const reviewed = response.questions[index];
+        const proposed = interviewWording(draft, topic, reviewed, currentEvidence);
+        if (!proposed || proposed === conversation.care?.questionTexts?.[index]) return reviewed;
+        processing.generatedQuestions++;
+        return proposed;
+      });
+      if (response.context?.care) response.context.care.questionTexts = response.questions;
+      if (selected.includes('main_symptom'))
+        response.answer = this.symptomAcknowledgment(scopedMessages);
+      else if (hasPendingAge)
+        response.answer =
+          missingComplaint && ['filho', 'filha'].includes(patient.relationship ?? '')
+            ? 'Entendo sua preocupação. Vamos por partes.'
+            : 'A idade ajuda a escolher o atendimento.';
+      else if (concern && selected.includes('onset_duration'))
+        response.answer = 'Quero entender melhor ' + concern + '.';
+      else if (processing.generatedQuestions > 0)
+        response.answer =
+          'Queria confirmar ' + (selected.length === 1 ? 'só mais um detalhe.' : 'dois detalhes.');
+      return useReply(response);
+    };
+    if (hasPendingAge) return canAsk ? clarify(['age_group']) : missingAge();
+    if (missingComplaint) return clarify(['main_symptom']);
+    if (semanticFirst && !routing.healthComplaint && !draft.questions.length)
+      return this.describeComplaintResponse(activeRequest);
+    const modelTopics = [...new Set(draft.questions)];
+    const asked = new Set(conversation.care?.askedTopics ?? []);
+    const completeBackHistory =
+      pediatricBackPain &&
+      known.has('onset_duration') &&
+      known.has('associated_symptoms') &&
+      known.has('trigger') &&
+      known.has('prior_history');
+    const viable = modelTopics.filter(
+      (topic) =>
+        (!readyForSpecialist ||
+          (musculoskeletal && topic === 'impact') ||
+          (!skin && topic === 'onset_duration' && !conversation.care?.round)) &&
+        !completeBackHistory &&
+        !known.has(topic) &&
+        !asked.has(topic) &&
+        (topic !== 'main_symptom' || !routing.healthComplaint) &&
+        (topic !== 'height' || growthConcern(scopedMessages)) &&
+        (topic !== 'age_group' || patient.needsAge) &&
+        (topic !== 'location' || !growthConcern(scopedMessages)),
+    );
+    if (canAsk && semanticFirst && required.length) {
+      const prioritized = [
+        ...viable.filter((topic) => required.some((t) => t === topic)),
+        ...required,
+      ];
+      return clarify([...new Set(prioritized)].slice(0, 2));
+    }
+    if (
+      canAsk &&
+      viable.length &&
+      (semanticFirst || !draft.specialty || Boolean(conversation.care?.round))
+    )
+      return clarify(viable.slice(0, 2));
+
+    if (semanticFirst && !routing.healthComplaint)
+      return this.describeComplaintResponse(activeRequest);
+    let specialty: Specialty | null = null;
+    if (draft.specialty) {
+      const match = await this.resolver.resolve(draft.specialty.name);
+      const allowedIds = new Set(specialties.map((candidate) => candidate.id));
+      if (match.status === 'resolved' && match.specialty && allowedIds.has(match.specialty.id))
+        specialty = match.specialty;
+    }
+
+    // Mandatory independent referral validation for EVERY confidence level,
+    // not just 'high'. A known but unrelated specialty (e.g. Ortopedia for
+    // nasal congestion/fever) must never become a list of unrelated clinics.
+    // Unknown new symptoms are interpreted by the model, but a specialty
+    // without independently supported clinical evidence is not asserted.
+    if (specialty && !isSupportedReferral(specialty.id, routing, patient)) {
+      specialty = null;
+    }
+
+    // A pediatric suggestion cannot override an explicitly adult patient. Recover to the broad
+    // adult entry point instead of displaying an invalid model choice.
+    if (
+      specialty?.id === 'pediatria' &&
+      (patient.adultReported ||
+        (patient.ageYears !== null && patient.ageYears >= 18) ||
+        (patient.ageYears === null && !requestedPediatrics))
+    )
+      specialty = null;
+
+    // Only after successful inference. A general answer or the end of the
+    // interview cannot erase a clear specialist match.
+    const decision = pediatricBackPain
+      ? { specialtyId: 'pediatria' }
+      : selectEvidenceBackedReferral(
+          routing,
+          patient,
+          specialty?.id ?? null,
+          known,
+          incompleteAtLimit,
+        );
+    processing.referralByModel = semanticFirst && specialty?.id === decision.specialtyId;
+    if (decision.specialtyId !== specialty?.id) {
+      specialty = decision.specialtyId ? await this.resolver.byId(decision.specialtyId) : null;
+    }
+    if (!specialty) {
+      const fallback = await this.resolver.byId(broadFallbackId(patient));
+      if (!fallback) return this.describeComplaintResponse(activeRequest, this.provider.mode);
+      specialty = fallback;
+    }
+
+    const response = await this.specialtyAnswer(
+      activeRequest,
+      specialty,
+      scopedMessages,
+      draft.urgency === 'uncertain' ? 'routine' : draft.urgency,
+      this.provider.mode,
+      routing.confidence,
+    );
+    if (specialty.id === 'clinica-medica') return response;
+    if (semanticFirst && !processing.referralByModel && response.status !== 'no_matching_clinics') {
+      if (specialty.id === 'pediatria' && patient.ageYears !== null) {
+        response.answer =
+          'Pela idade informada (' +
+          formatAge(patient.ageYears) +
+          '), a Pediatria pode fazer a avaliação inicial e verificar se é preciso outro especialista.';
+      } else if (concern && !response.sources.some((source) => source.id.startsWith('care-'))) {
+        response.answer = 'Sugiro ' + specialty.name + ' para avaliar ' + concern + '.';
+      }
+    } else if (processing.referralByModel) {
+      useReply(response);
+      if (
+        processing.answerSource !== 'model' &&
+        processing.answerSource !== 'mixed' &&
+        concern &&
+        response.status !== 'no_matching_clinics' &&
+        !response.sources.some((source) => source.id.startsWith('care-'))
+      ) {
+        const family =
+          patient.relationship === 'filho'
+            ? 'seu filho'
+            : patient.relationship === 'filha'
+              ? 'sua filha'
+              : null;
+        response.answer =
+          specialty.id === 'pediatria' && patient.ageYears !== null && family
+            ? 'Como ' +
+              family +
+              ' tem ' +
+              formatAge(patient.ageYears) +
+              ', sugiro começar pela Pediatria para avaliar ' +
+              concern +
+              '.'
+            : 'A ' +
+              specialty.name +
+              ' pode avaliar ' +
+              concern +
+              ' e orientar os próximos passos na consulta.';
+      }
+    }
+    return response;
+  }
+
+  private async infer(input: ModelInput, processing: Processing) {
+    const live = this.provider.mode !== 'demo';
+    const started = performance.now();
+    this.inFlight++;
+    if (live) {
+      processing.inference = 'failed';
+      processing.model = this.provider.modelName?.slice(0, 150) ?? this.provider.mode;
+    }
+    try {
+      const parsed = modelAnswerSchema.safeParse(await this.provider.generate(input));
+      if (!parsed.success)
+        throw new OllamaError(
+          'invalid_output',
+          'O modelo respondeu em um formato que não consegui validar. Tente novamente.',
+        );
+      if (live) processing.inference = 'completed';
+      return { ok: true as const, draft: parsed.data };
+    } catch (error) {
+      const code = error instanceof ProviderError ? error.code : 'provider';
+      processing.errorCode = code;
+      this.reportFailure(code);
+      return { ok: false as const, error };
     } finally {
+      if (live) processing.elapsedMs = Math.round(performance.now() - started);
       this.inFlight--;
     }
   }
 
-  /** An offline or malformed model is not evidence for any specific specialty. */
+  private aside(request: ChatRequest, answer: string): ChatResponse {
+    return {
+      ...empty(),
+      status: 'ok',
+      urgency: 'uncertain',
+      mode: this.provider.mode,
+      answer,
+      context: request.context ?? null,
+    };
+  }
+
+  private about() {
+    return 'Sou o MedFinder. Você pode me contar o que está sentindo para que eu ajude a escolher uma especialidade, ou pedir clínicas por cidade, convênio e distância. Não faço diagnósticos nem prescrevo medicamentos.';
+  }
+
+  private async present(
+    request: ChatRequest,
+    task: 'about' | 'greeting' | 'ai',
+    processing: Processing,
+  ) {
+    if (task === 'ai') {
+      const provider =
+        this.provider.mode === 'demo'
+          ? 'Esta conversa está no modo demonstração, com respostas locais.'
+          : this.provider.mode === 'ollama'
+            ? 'Uso um modelo de IA local pelo Ollama para conversar sobre os sintomas.'
+            : 'Com sua autorização, uso o serviço ' +
+              externalProvider(this.provider.mode) +
+              ' para conversar sobre os sintomas.';
+      return this.aside(
+        request,
+        provider +
+          ' Consultas à memória, alertas de segurança e dados do catálogo seguem regras do aplicativo. Abra os detalhes abaixo de cada resposta para conferir.',
+      );
+    }
+    const local =
+      task === 'about'
+        ? this.about()
+        : request.context?.care?.questions.length
+          ? 'Estou aqui. Quer continuar o relato ou fazer outra pergunta?'
+          : 'Oi! Pode me contar o que está acontecendo ou dizer qual clínica você procura.';
+    if (this.provider.mode !== 'ollama' || this.inFlight >= this.maxConcurrency)
+      return this.aside(request, local);
+    const result = await this.infer(
+      { presentation: task, message: redactIdentifiers(request.message), history: [] },
+      processing,
+    );
+    const line = result.ok && reviewedPresentation(result.draft.reply, task);
+    if (line) processing.answerSource = 'model';
+    return this.aside(request, line || local);
+  }
+
+  private async referencesReferral(message: string, id: string) {
+    const text = normalize(message).replace(/[?!.]+$/, '');
+    if (!/^(?:por ?que|pq|por qual motivo) /.test(text)) return false;
+    const area = await this.resolver.byId(id);
+    if (!area) return false;
+    return (
+      text.replace(
+        /^(?:por ?que|pq|por qual motivo) (?:(?:voce )?(?:indicou|sugeriu|escolheu) )?(?:a |o )?/,
+        '',
+      ) === normalize(area.name)
+    );
+  }
+
+  private async explain(request: ChatRequest, id?: string | null) {
+    const specialty = id && (await this.resolver.byId(id));
+    const messages = request.context?.episode?.messages;
+    if (!specialty || !messages)
+      return this.aside(
+        request,
+        request.context?.care?.questions.includes('age_group')
+          ? 'A idade ajuda a diferenciar o atendimento de crianças, adolescentes e adultos. Basta dizer quantos anos a pessoa tem.'
+          : 'Ainda não indiquei uma especialidade para este relato. Quero entender melhor o que está acontecendo.',
+      );
+    const age = request.context?.episode?.ageYears;
+    const concern = reportedConcern(
+      currentReferralEvidence(messages, symptomLedgerFromMessages(messages)),
+    );
+    const note =
+      specialty.id === 'pediatria' && age != null
+        ? 'Levei em conta a idade que você informou, ' +
+          formatAge(age) +
+          '. A Pediatria acompanha crianças e adolescentes e pode avaliar ' +
+          (concern ?? 'o conjunto dos sintomas') +
+          ' antes de decidir se é necessário outro especialista.'
+        : specialty.id === 'clinica-medica'
+          ? 'Os sinais informados ainda podem ter causas diferentes. Um clínico geral pode avaliar o conjunto dos sintomas e orientar o encaminhamento.'
+          : 'A sugestão foi ' + specialty.name + '. ' + careExplanation(messages, specialty).text;
+    return this.aside(request, note);
+  }
+
+  private symptomAcknowledgment(messages: string[]) {
+    return /\bcabeca\b/.test(normalize(messages.join(' ')))
+      ? 'Entendi, é na cabeça.'
+      : 'Quero entender o que chamou sua atenção.';
+  }
+
+  private askSymptom(
+    request: ChatRequest,
+    previous: NonNullable<ChatRequest['context']>['care'],
+    messages: string[],
+  ) {
+    if ((previous?.round ?? 0) >= 3) {
+      const person = patientProfile(messages).relationship;
+      const example =
+        person === 'filho'
+          ? 'Meu filho sente…'
+          : person === 'filha'
+            ? 'Minha filha sente…'
+            : 'O que sinto é…';
+      return {
+        ...empty(),
+        status: 'needs_information' as const,
+        urgency: 'uncertain' as const,
+        mode: this.provider.mode,
+        context: request.context ?? null,
+        answer:
+          'Ainda não consegui identificar o sintoma. Se puder, complete com suas palavras “' +
+          example +
+          '”. Se for difícil descrever, procure uma avaliação presencial.',
+      };
+    }
+    const response = this.clarificationResponse(
+      request,
+      previous,
+      ['main_symptom'],
+      false,
+      messages.join(' '),
+    );
+    response.answer = this.symptomAcknowledgment(messages);
+    return response;
+  }
+
   private semanticUnavailable(
     request: ChatRequest,
-    messages: string[],
-    previous: NonNullable<ChatRequest['context']>['care'] | undefined,
-    intake: Parameters<typeof questionText>[0][],
-    topics: Parameters<typeof questionText>[0][],
+    processing: Processing,
+    error: unknown,
   ): ChatResponse {
-    const assessment = assessDetail(messages);
-    const missing = [...new Set([...intake, ...topics, ...assessment.missing])]
-      .filter((topic) => !assessment.known.has(topic));
-    const response = this.clarificationResponse(
-      request, previous, missing.slice(0, 2), false, messages.join('\n'), 'fallback',
-    );
+    processing.inference = 'failed';
+    processing.errorCode = error instanceof ProviderError ? error.code : 'provider';
+    processing.model ??= this.provider.modelName?.slice(0, 150) ?? this.provider.mode;
     return {
-      ...response,
+      ...empty(),
       status: 'llm_unavailable',
-      answer: 'A IA local está indisponível neste momento. Não vou indicar uma especialidade específica sem analisar o relato. Confira se o Ollama e o modelo estão ativos; você pode complementar os sintomas abaixo enquanto isso.',
-      questions: response.questions.length ? response.questions : [
-        'Há quanto tempo começou e quais outros sintomas ou limitações você percebeu?',
-      ],
+      urgency: 'uncertain',
+      mode: 'fallback',
+      context: request.context ?? null,
+      answer:
+        error instanceof ProviderError
+          ? error.message
+          : this.provider.mode === 'ollama'
+            ? 'Falha na geração local. Execute npm run diagnostico na pasta do projeto para conferir a conexão e o modelo.'
+            : 'A IA está indisponível. Tente novamente mais tarde ou procure uma unidade de saúde para orientação presencial.',
     };
   }
 
@@ -780,9 +1469,9 @@ export class ChatService {
         ? 'Entendi o que você acrescentou. Para sugerir o encaminhamento inicial sem adivinhar, ainda preciso das informações abaixo.'
         : needsAge
           ? 'A idade de quem está com o sintoma pode mudar a indicação de atendimento. Preciso confirmar essa informação antes de recomendar uma especialidade.'
-        : topics.length > 1
-          ? 'Antes de indicar a especialidade, preciso de mais algumas informações curtas para direcionar melhor o atendimento.'
-          : 'Preciso de só mais uma informação para direcionar melhor a especialidade.',
+          : topics.length > 1
+            ? 'Antes de indicar a especialidade, preciso de mais algumas informações curtas para direcionar melhor o atendimento.'
+            : 'Preciso de só mais uma informação para direcionar melhor a especialidade.',
       questions: topics.map((topic) => questionText(topic, text)),
       context: {
         specialtyId: null,
@@ -830,22 +1519,30 @@ export class ChatService {
     confidence: 'high' | 'medium' | 'fallback',
   ): Promise<ChatResponse> {
     const explanation = careExplanation(messages, specialty);
-    const isBroad = confidence === 'fallback' || specialty.id === 'clinica-medica';
+    const isBroad = specialty.id === 'clinica-medica';
+    const message = isBroad
+      ? 'O relato ainda não aponta com clareza para uma única especialidade. Sugiro uma avaliação inicial com um clínico geral.'
+      : explanation.text;
     const response: ChatResponse = {
       ...empty(),
       status: 'ok',
       urgency,
       mode,
-      answer: `${mode === 'demo' ? 'Exemplo demonstrativo, sem avaliação clínica. ' : ''}${explanation.text}`,
-      sources: explanation.sources,
+      answer: `${mode === 'demo' ? 'Exemplo demonstrativo, sem avaliação clínica. ' : ''}${message}`,
+      sources: isBroad ? [] : explanation.sources,
       specialty: {
         ...specialty,
+        name: careName(specialty),
         reason:
           specialty.id === 'pediatria'
             ? 'Área sugerida para avaliação inicial considerando a idade informada e o relato. Confirme a faixa etária atendida pela unidade.'
             : isBroad
-              ? 'Área de entrada ampla sugerida quando o relato não aponta com segurança para uma única especialidade mais específica.'
-              : 'Área associada ao tipo e/ou local da queixa relatada, sem estabelecer um diagnóstico.',
+              ? 'O catálogo lista unidades com Clínica Médica. Confirme com a unidade se há atendimento com clínico geral.'
+              : specialty.id === 'dermatologia'
+                ? 'A consulta permite examinar a pele, o cabelo ou as unhas e esclarecer a causa da alteração.'
+                : confidence === 'high'
+                  ? 'A indicação considera os sinais relatados em conjunto. A confirmação da causa depende da avaliação presencial.'
+                  : 'Área sugerida para a primeira avaliação da queixa relatada.',
       },
     };
     // Respect an explicit correction such as "nenhuma clínica, só quero a
@@ -856,7 +1553,9 @@ export class ChatService {
         clinicIds: [],
         city: request.city,
         insurance: request.insurance,
-        ...(request.context?.care ? { care: { ...request.context.care, questions: [] } } : {}),
+        ...(request.context?.care
+          ? { care: { ...request.context.care, questionTexts: [], questions: [] } }
+          : {}),
         ...(request.context?.symptomState ? { symptomState: request.context.symptomState } : {}),
       };
       return response;
@@ -900,9 +1599,8 @@ export class ChatService {
         ...context.catalog!,
         // New global/named searches establish a new group. Follow-up filters
         // keep the original group even if only one (or zero) clinics matched.
-        selectionIds: route.scope === 'selection'
-          ? (route.selectionIds ?? route.clinicIds ?? [])
-          : visibleIds,
+        selectionIds:
+          route.scope === 'selection' ? (route.selectionIds ?? route.clinicIds ?? []) : visibleIds,
         resultIds: visibleIds,
       },
     };
@@ -986,10 +1684,15 @@ export class ChatService {
           resultIds: clinics.map((clinic) => clinic.id),
           awaitingInsurance: false,
         },
-        ...(request.context?.care ? { care: {
-          ...request.context.care,
-          questions: [],
-        } } : {}),
+        ...(request.context?.care
+          ? {
+              care: {
+                ...request.context.care,
+                questionTexts: [],
+                questions: [],
+              },
+            }
+          : {}),
         ...(request.context?.symptomState ? { symptomState: request.context.symptomState } : {}),
       },
     };
@@ -997,21 +1700,29 @@ export class ChatService {
       const filters = [city && `cidade ${city}`, insurance && `convênio ${insurance}`]
         .filter(Boolean)
         .join(' e ');
-      response.answer = specialty
-        ? `A área sugerida é ${specialty.name}, mas não encontrei no catálogo uma clínica cadastrada que combine essa especialidade${filters ? ` com ${filters}` : ''}. Os filtros não foram relaxados automaticamente. Você pode remover ou alterar um filtro para ampliar a busca.`
-        : `Não encontrei no catálogo uma clínica que combine os filtros informados${filters ? ` (${filters})` : ''}. Os filtros não foram relaxados automaticamente.`;
+      response.answer =
+        specialty?.id === 'clinica-medica' && base.intent === 'care_navigation'
+          ? 'Sugiro uma avaliação inicial com um clínico geral. Nenhuma unidade com Clínica Médica atende aos filtros escolhidos.'
+          : specialty
+            ? `A área sugerida é ${specialty.name}, mas não encontrei no catálogo uma clínica cadastrada que combine essa especialidade${filters ? ` com ${filters}` : ''}. Os filtros não foram relaxados automaticamente. Você pode remover ou alterar um filtro para ampliar a busca.`
+            : `Não encontrei no catálogo uma clínica que combine os filtros informados${filters ? ` (${filters})` : ''}. Os filtros não foram relaxados automaticamente.`;
       response.questions = [
         'Você pode alterar a cidade ou o convênio nos filtros e repetir a busca, se desejar.',
       ];
       return response;
     }
-    // Catalog facts already come from SQL. Do not send these questions to an embedding model.
-    if (base.mode === 'catalog' || (this.provider.mode === 'openai' && !request.consent))
+    // Simple directory filters need SQL only. Details can cite clinic documents.
+    if (
+      (base.mode === 'catalog' && base.intent !== 'clinic_information') ||
+      (externalProvider(this.provider.mode) && !request.consent)
+    )
       return response;
     try {
       // RAG enriches ONLY clinic IDs already selected by SQL filters; it never chooses specialty.
       const rag = await this.retriever.search(
-        [redactIdentifiers(request.message), specialty?.name].filter(Boolean).join('\n'),
+        // Embed only server-owned catalog values. Even redacted free text may
+        // disclose symptoms, age or fragments of the conversation.
+        [specialty?.name, ...clinics.map((clinic) => clinic.name)].filter(Boolean).join(' '),
         clinics.map((clinic) => clinic.id),
       );
       return { ...response, sources: [...response.sources, ...rag.sources], ragStatus: rag.status };

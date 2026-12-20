@@ -1,5 +1,7 @@
 # Manifesto MedFinder 3.0
 
+> Registro da versão anterior. Consulte a [revisão atual da conversa e do Ollama](docs/CONVERSA-E-DIAGNOSTICO.md) para os testes, o comportamento do chat e a instalação deste pacote.
+
 Principais mudanças em relação à 2.4:
 
 - novo roteador híbrido `server/domain/specialty-routing.ts`;

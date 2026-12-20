@@ -1,3 +1,4 @@
+import { mockDrivingRoute } from './route-fixture';
 import { expect, test } from '@playwright/test';
 
 test('localização só após clique; relato → especialidade → clínicas próximas; estado compartilhado', async ({
@@ -507,6 +508,7 @@ test('clínicas reais com coordenadas verificadas recebem distância', async ({
     .getByRole('button', { name: 'Como chegar' })
     .first();
 
+  await mockDrivingRoute(page);
   await routeButton.click();
 
   // Verifica o modal e a informação de distância

@@ -79,7 +79,7 @@ describe('Ollama local, sem credenciais ou saída para nuvem', () => {
         stream: false,
         think: false,
         format: { type: 'object' },
-        options: { num_ctx: 4096, num_predict: 160 },
+        options: { num_ctx: 4096, num_predict: 256 },
         keep_alive: '15m',
       });
       expect(body.messages[0].role).toBe('system');

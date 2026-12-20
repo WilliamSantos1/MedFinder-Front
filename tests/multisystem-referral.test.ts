@@ -78,7 +78,7 @@ describe('Prioridade clínica considera TODO o quadro atual', () => {
     }));
     expect(input.symptomStatesForThisEpisode).toContainEqual({ key: 'irritacao-ocular', status: 'resolved' });
     expect(input.symptomStatesForThisEpisode).toContainEqual({ key: 'coriza', status: 'active' });
-    expect(input.vocabularyHints.some((hint: { specialtyId: string }) => hint.specialtyId === 'oftalmologia')).toBe(false);
+    expect(input).not.toHaveProperty('vocabularyHints');
   });
 });
 

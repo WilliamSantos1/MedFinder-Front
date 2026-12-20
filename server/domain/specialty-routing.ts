@@ -1,3 +1,4 @@
+import { visibleSkinChanges } from './skin-presentation.js';
 import type { ClarificationTopic } from '../../shared/contracts.js';
 import type { PatientProfile } from './patient.js';
 import { normalize } from './text.js';
@@ -140,7 +141,7 @@ const rules: Rule[] = [
     id: 'ortopedia',
     patterns: [
       [
-        /(?:\b(?:dor|doendo|dolorid\w*|trauma|batida|bati|machuquei|pancada|lesao|inchaco|inchad\w*|rigidez|estalo|instabilidade|dificuldade (?:para|de) movimentar)\b.{0,45}\b(?:joelho|ombro|tornozelo|quadril|cotovelo|punho|mao|dedos?|pe|pes|osso|ossos|articulacao|articulacoes|coluna|costas|lombar|pescoco|cervical|musculo|tendao|ligamento)\b)|(?:\b(?:joelho|ombro|tornozelo|quadril|cotovelo|punho|mao|dedos?|pe|pes|osso|ossos|articulacao|articulacoes|coluna|costas|lombar|pescoco|cervical|musculo|tendao|ligamento)\b.{0,45}\b(?:dor|doendo|dolorid\w*|trauma|batida|bati|machuquei|pancada|lesao|inchaco|inchad\w*|rigidez|estalo|instabilidade|movimento)\b)/,
+        /(?:\b(?:dor|doi|doem|doendo|dolorid\w*|trauma|batida|bati|machuquei|pancada|lesao|inchaco|inchad\w*|rigidez|estalo|instabilidade|dificuldade (?:para|de) movimentar)\b.{0,45}\b(?:joelho|ombro|tornozelo|quadril|cotovelo|punho|mao|dedos?|pe|pes|osso|ossos|articulacao|articulacoes|coluna|costas|lombar|pescoco|cervical|musculo|tendao|ligamento)\b)|(?:\b(?:joelho|ombro|tornozelo|quadril|cotovelo|punho|mao|dedos?|pe|pes|osso|ossos|articulacao|articulacoes|coluna|costas|lombar|pescoco|cervical|musculo|tendao|ligamento)\b.{0,45}\b(?:dor|doi|doem|doendo|dolorid\w*|trauma|batida|bati|machuquei|pancada|lesao|inchaco|inchad\w*|rigidez|estalo|instabilidade|movimento)\b)/,
         12,
         'queixa musculoesquelética localizada',
       ],
@@ -809,7 +810,7 @@ const rules: Rule[] = [
 ];
 
 const genericSymptoms =
-  /\b(dor|dores|doendo|febre|coceira|cocando|ardencia|vermelh\w*|inchaco|tontura|vertigem|nausea|enjoo|vomito|diarreia|toss\w*|coriza|espirros?|cansaco|fadiga|fraqueza|sangramento|caroco|nodulo|formigamento|dormencia|desconforto|mal estar|indisposicao|sintoma|sintomas|secrecao|catarro|palpitacao|desmaio|tremor|calafrio|perda de peso|ganho de peso|ferida|lesao|rigidez|espasmos?|caibras?|soluco)\b/;
+  /\b(dor|dores|doendo|febre|coceira|cocando|ardencia|vermelh\w*|inchaco|tontura|vertigem|nausea|enjoo|vomito|diarreia|toss\w*|coriza|espirros?|cansaco|fadiga|fraqueza|sangramento|caroco|nodulo|formigamento|dormencia|desconforto|mal[ -]estar|nao (?:esta|estou) bem|passando mal|me sinto mal|cansad[oa]|crescimento|estatura|nao cresce|indisposicao|sintoma|sintomas|secrecao|catarro|palpitacao|desmaio|tremor|calafrio|perda de peso|ganho de peso|ferida|lesao|rigidez|espasmos?|caibras?|soluco)\b/;
 
 const bodyTerms =
   /\b(cabeca|rosto|face|maxilar|mandibula|pescoco|nuca|olho|olhos|ouvido|ouvidos|nariz|garganta|boca|lingua|pele|cabelo|unha|peito|torax|coracao|pulmao|estomago|barriga|abdomen|intestino|reto|anus|figado|vesicula|pancreas|rim|rins|urina|urinar|urinario|urinaria|uretra|bexiga|mama|mamas|seio|seios|vagina|vulva|utero|ovario|prostata|testiculo|penis|joelho|ombro|braco|cotovelo|punho|mao|dedo|perna|quadril|panturrilha|pe|tornozelo|coluna|costas|lombar|articulacao|musculo|osso|virilha|pelve|pelvica|pelvico|perineo|bacia|pe da barriga|pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano|suprapubica|axila|flanco|sacro|gluteo|dente|dentes|gengiva)\b/;
@@ -820,6 +821,24 @@ const healthConcepts =
 const careVerbs =
   /\b(estou com|estou sentindo|sinto|tenho|apareceu|comecou|ficou|esta doendo|esta inchado|esta inchada|meu filho|minha filha|meu pai|minha mae|meu marido|minha esposa|onde devo levar|qual especialista|qual medico|que medico|quem devo procurar)\b/;
 
+// "Sintomas suspeitos", an age and a body part do not establish a symptom.
+// Preserve unusual descriptions for the model instead of requiring a dictionary hit.
+export function needsMainSymptom(messages: string[]) {
+  const text = normalize(messages.join(' '));
+  const specific = text.replace(/\bsintomas?\b/g, ' ');
+  if (genericSymptoms.test(specific) || healthConcepts.test(specific) ||
+      /\b(?:doi|ardor|arde|inchad\w*|dolorid\w*|manchas?|bolinhas?|papulas?|latej\w*|queimacao|pressao|tont[ao]|machuc\w*|bat[ieu]\w*|co[cç]a|sangue|nao consigo|dificuldade|enjoo|queda|tremendo)\b/.test(text) ||
+      vocabularyMatches(specific).some(match => match.kind === 'symptom')) return false;
+  if (!/\b(?:sintomas?|sinais|algo|problema|coisa|estranh\w*|suspeit\w*|filh[oa]|mae|pai|anos?|meses)\b/.test(text)
+      && !bodyTerms.test(text) && !hasVocabularyHealthTerm(text)) return false;
+  const neutral = /\b(?:oi|ola|bom dia|boa tarde|boa noite|medfinder|sinais|sinal|coisas?|algo|problemas?|algum|alguns|alguma|umas?|uns?|suspeit\w*|estranh\w*|diferente\w*|preocup\w*|esquisit\w*|incomu\w*|sim|nao|sei|isso|mesmo|so|talvez|muito|mais|bem|nada|meu|minha|nosso|nossa|filh[oa]|mae|pai|irma[oa]|espos[ao]|avo|net[oa]|crianca|bebe|ele|ela|anos?|mes(?:es)?|idade|hoje|ontem|desde|agora|dias?|tem|tenho|foi|e|eh|ta|to|esta|estou|estava|apresent\w*|sentindo|sente|fica|eu|tambem|com|naquela|regiao|parte|que|pode|ser|por favor|quais?|qual|medico|procurar|especialidade|consulta)\b/g;
+  const detail = specific
+    .replace(/\b(?:[a-z]+(?: e [a-z]+)?|\d+) (?:anos?|meses?)\b/g, ' ')
+    .replace(new RegExp(bodyTerms, 'g'), ' ')
+    .replace(neutral, ' ');
+  return !/[a-z]{3}/.test(detail);
+}
+
 const locationNeededSymptoms =
   /\b(dor|dores|coceira|cocando|ardencia|inchaco|sangramento|caroco|nodulo|formigamento|dormencia|ferida|lesao|rigidez|espasmo|caibra)\b/;
 
@@ -828,6 +847,8 @@ const nonLocalizedGeneral =
 
 const socialOnlyPattern =
   /^(?:oi|ola|bom dia|boa tarde|boa noite|obrigad[oa]|valeu|tudo bem|como vai|teste|ok|certo|entendi|beleza)[!.? ]*$/;
+
+export const isSocialMessage = (message: string) => socialOnlyPattern.test(normalize(message));
 
 function scoreRules(
   text: string,
@@ -880,6 +901,12 @@ function scoreRules(
   for (const [id, addition] of supplement) {
     const current = scored.get(id);
     if (!current || addition.score > current.score) scored.set(id, addition);
+  }
+
+  // Visible lesions together with a cutaneous site are more specific than
+  // pain in that anatomical region. Preserve exclusions from the casebook.
+  if (visibleSkinChanges(text)) {
+    scored.set('dermatologia', { score: 32, reasons: ['alterações visíveis na pele'] });
   }
 
   // Evidence-based scenario combinations are weighted after broad lexical
@@ -1018,12 +1045,7 @@ export function routeComplaint(
     messages.join('\n'),
   ).trim();
 
-  const socialOnly =
-    socialOnlyPattern.test(
-      normalize(
-        messages.at(-1) ?? '',
-      ).trim(),
-    );
+  const socialOnly = isSocialMessage(messages.at(-1) ?? '');
 
   const lexicalHealth =
     hasVocabularyHealthTerm(text) ||

@@ -4,21 +4,17 @@
 
 “Eu sei o que estou sentindo, mas não sei qual especialista procurar nem qual clínica perto de mim atende meu plano.”
 
-## 2. Caso rápido sem LLM (1 min)
+## 2. Mostrar o processamento da IA (1 min)
 
-Digite: `bom dia, meu olho está avermelhado e coçando`.
+Digite “Olá, meu filho está com dor de cabeça”. Clique no nome do modelo abaixo da resposta. Mostre o tempo de geração, o número de perguntas escritas pela IA e o estado do RAG. Responda “Ele tem 8” e confira se as perguntas se referem à queixa inicial.
 
-Explique que o roteador reconhece uma associação forte com Oftalmologia e evita gastar tempo chamando o LLM. Mostre clínicas e fontes.
-
-Digite: `tem certeza?`.
-
-Mostre que confirma a rota sem refazer RAG/cards.
+Digite “Qual a idade dele?”. A memória recupera a resposta anterior e permite voltar à entrevista sem gastar outra chamada ao modelo.
 
 ## 3. Troca de pessoa (45 s)
 
-Digite: `meu filho de 8 anos está com coriza desde ontem`.
+Digite: `agora sou eu, meu olho está avermelhado e coçando desde ontem`.
 
-Mostre Pediatria e destaque que a nova pessoa não herdou Oftalmologia.
+Confira se a nova queixa foi analisada sem herdar a idade do filho.
 
 ## 4. Ambiguidade real (1 min)
 
@@ -66,7 +62,7 @@ npm.cmd run test:e2e
 npm.cmd run audit:catalog
 npm.cmd run audit:routing
 npm.cmd run benchmark:routing
-npm.cmd run benchmark:live
+node --import tsx scripts/verify-episode-memory.ts --ollama
 ```
 
 Finalize com a arquitetura híbrida e as limitações explícitas.

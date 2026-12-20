@@ -13,7 +13,8 @@ import {
   feedbackRequestSchema,
   visitFeedbackRequestSchema,
 } from '../shared/contracts.js';
-import type { AIProvider } from './ai/provider.js';
+import { ConsentRequiredError, type AIProvider } from './ai/provider.js';
+import { OllamaError } from './ai/ollama.js';
 import { createProvider } from './ai/factory.js';
 import type { Config } from './config.js';
 import { FeedbackRepository } from './db/feedback.js';
@@ -94,7 +95,7 @@ export async function buildApp(
     catalog,
     new SpecialtyResolver(new SpecialtyRepository(db)),
     config.AI_MAX_CONCURRENCY,
-    () => app.log.warn({ event: 'ai_unavailable' }, 'Consulta de IA indisponível'),
+    (code) => app.log.warn({ event: 'ai_unavailable', code }, 'Consulta de IA indisponível'),
   );
 
   app.addHook('onRequest', async (request, reply) => {
@@ -125,7 +126,23 @@ export async function buildApp(
       return reply.code(503).send({ status: 'unavailable' });
     }
   });
-  app.get('/api/catalog', async () => catalogStatus(db, config, provider));
+  app.get('/api/catalog', async () => {
+    const result = await catalogStatus(db, config, provider);
+    if (provider.mode !== 'ollama' || !provider.checkAvailability) return result;
+    try {
+      await provider.checkAvailability();
+      return { ...result, localModelAvailable: true };
+    } catch (error) {
+      return {
+        ...result,
+        localModelAvailable: false,
+        localModelError:
+          error instanceof OllamaError
+            ? error.message
+            : 'Execute npm run diagnostico para verificar o Ollama local.',
+      };
+    }
+  });
   app.get('/api/clinics', async (request) =>
     catalog.search(clinicFiltersSchema.parse(request.query)),
   );
@@ -156,10 +173,20 @@ export async function buildApp(
   );
   app.post(
     '/api/chat',
-    { config: { rateLimit: { max: config.CHAT_RATE_LIMIT, timeWindow: '1 minute' } } },
+    {
+      // Bounded episode + legacy history + interview can exceed 24 kB in UTF-8.
+      bodyLimit: 256 * 1024,
+      config: { rateLimit: { max: config.CHAT_RATE_LIMIT, timeWindow: '1 minute' } },
+    },
     async (request) => {
       const body = chatRequestSchema.parse(request.body);
       const response = await chat.answer(body);
+      if (config.NODE_ENV === 'development') {
+        app.log.info(
+          { ...response.processing, mode: response.mode, clinicRag: response.ragStatus },
+          'MedFinder · processamento do turno',
+        );
+      }
       try {
         response.feedback = await feedback.issue(
           response,
@@ -175,6 +202,8 @@ export async function buildApp(
     },
   );
   app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ConsentRequiredError)
+      return reply.code(error.statusCode).send({ error: error.message });
     if (error instanceof ZodError)
       return reply.code(400).send({
         error: 'Revise os campos enviados e seus limites. A solicitação contém dados inválidos.',

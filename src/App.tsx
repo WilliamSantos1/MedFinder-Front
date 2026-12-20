@@ -268,8 +268,8 @@ export default function App() {
                   <span>02 / INFORMAÇÃO</span>
                   <h3>Fontes para consultar</h3>
                   <p>
-                    Quando não há informação suficiente, o assistente pede mais contexto. Uma
-                    indicação não confirma uma doença.
+                    Se faltarem dados, o assistente faz perguntas. Você pode perguntar “O que eu
+                    já contei?” para retomar o relato. A indicação não confirma uma doença.
                   </p>
                 </article>
                 <article>
@@ -287,10 +287,11 @@ export default function App() {
                   Não é necessário criar uma conta. O texto é processado para responder à conversa,
                   sem histórico no banco do MedFinder. Ao recarregar a página ou iniciar uma nova
                   conversa, as mensagens são removidas desta aba. No modo Ollama, a geração e a
-                  busca na base são processadas no computador que executa o servidor MedFinder, sem
-                  envio à OpenAI. No modo OpenAI, após sua autorização, o relato e mensagens
-                  recentes são enviados à OpenAI para gerar a resposta. Esse provedor tem suas
-                  próprias regras de tratamento e retenção de dados. A remoção da conversa nesta aba
+                  busca na base são processadas no computador que executa o servidor MedFinder.
+                  Nos modos online, após sua autorização, o relato inicial, as respostas da entrevista
+                  e mensagens recentes do atendimento são enviados à OpenAI ou ao OpenRouter e ao
+                  provedor do modelo escolhido. Cada serviço tem suas próprias regras de tratamento
+                  e retenção de dados. A remoção da conversa nesta aba
                   não apaga eventuais registros do provedor. A localização é opcional, usada apenas
                   para ordenar clínicas e não é salva nem enviada à IA. O feedback salva apenas o
                   voto, o motivo, o comentário opcional e identificadores técnicos; não inclui a

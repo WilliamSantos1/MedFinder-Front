@@ -1,4 +1,4 @@
-import type { AIProvider } from '../ai/provider.js';
+import { externalProvider, type AIProvider } from '../ai/provider.js';
 import type { Config } from '../config.js';
 import type { Database } from '../db/database.js';
 import { CatalogRepository } from '../db/catalog.js';
@@ -20,7 +20,7 @@ export async function catalogStatus(db: Database, config: Config, provider: AIPr
     ...metadata,
     mode: provider.mode,
     chatTimeoutMs: provider.mode === 'ollama' ? 2 * config.OLLAMA_TIMEOUT_MS + 30000 : 60000,
-    requiresConsent: provider.mode === 'openai',
+    requiresConsent: Boolean(externalProvider(provider.mode)),
     knowledge: {
       indexedDocuments: Number(rows[0].indexed),
       demoDocuments: Number(rows[0].demo),

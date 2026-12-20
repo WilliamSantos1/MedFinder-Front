@@ -8,6 +8,11 @@ try {
 }
 
 const boolean = z.enum(['true', 'false']).transform((value) => value === 'true');
+const routerModel = z
+  .string()
+  .trim()
+  .max(130)
+  .regex(/^[a-z0-9._-]+\/[a-z0-9._:+-]+$/i);
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
@@ -16,7 +21,10 @@ const schema = z.object({
   DATABASE_URL: z.string().default(''),
   DATABASE_SSL: boolean.default(false),
   DATA_DIR: z.string().default('./.data/postgres'),
-  AI_PROVIDER: z.enum(['demo', 'openai', 'ollama']).default('demo'),
+  AI_PROVIDER: z.enum(['demo', 'openai', 'ollama', 'openrouter']),
+  OPENROUTER_API_KEY: z.string().trim().default(''),
+  OPENROUTER_MODEL: routerModel.default('openai/gpt-4.1-mini'),
+  OPENROUTER_EMBEDDING_MODEL: routerModel.default('openai/text-embedding-3-small'),
   OPENAI_API_KEY: z.string().default(''),
   OPENAI_MODEL: z.string().default('gpt-4.1-mini'),
   EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
@@ -35,7 +43,32 @@ const schema = z.object({
 });
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env) {
-  const config = schema.parse(env);
+  // A fresh development checkout runs local inference. Demo is opt-in outside tests.
+  const provider = env.AI_PROVIDER ?? (env.NODE_ENV === 'test' ? 'demo' : 'ollama');
+  const config = schema.parse({
+    ...env,
+    DATA_DIR:
+      env.DATA_DIR ??
+      (provider === 'ollama'
+        ? './.data/ollama'
+        : provider === 'openrouter'
+          ? './.data/openrouter'
+          : undefined),
+    ...(provider === 'openrouter'
+      ? {
+          AUTO_SEED: env.AUTO_SEED ?? 'false',
+          ALLOW_DEMO_DATA: env.ALLOW_DEMO_DATA ?? 'false',
+        }
+      : {}),
+    AI_PROVIDER: provider,
+  });
+  if (
+    config.AI_PROVIDER === 'openrouter' &&
+    !/^[\x21-\x7e]{12,512}$/.test(config.OPENROUTER_API_KEY)
+  )
+    throw new Error(
+      'Configure OPENROUTER_API_KEY apenas no servidor ou execute npm run openrouter.',
+    );
   if (config.AI_PROVIDER === 'openai' && !config.OPENAI_API_KEY) {
     throw new Error('AI_PROVIDER=openai exige OPENAI_API_KEY no servidor.');
   }

@@ -53,11 +53,12 @@ test('entrevista sem informações suficientes explica a indicação ampla', asy
   const final = await send(page, 'não sei');
   expect(final.specialty?.id).toBe('clinica-medica');
   await expect(page.locator('.assistant-message').last()).toContainText('Ainda faltam informações');
+  await expect(page.locator('.assistant-message').last().locator('.specialty-suggestions small')).toHaveText('Atendimento inicial');
   await expect(
     page
       .locator('.assistant-message')
       .last()
-      .getByRole('heading', { name: 'Clínica Médica', exact: true }),
+      .getByRole('heading', { name: 'Clínico geral', exact: true }),
   ).toBeVisible();
   await expect(
     page
@@ -94,4 +95,43 @@ test('convênio consultado durante a entrevista filtra as clínicas após a resp
   expect(final.specialty?.id).toBe('ortopedia');
   expect(final.context?.insurance).toBe('Unimed');
   expect(final.clinics.every((clinic) => clinic.insurances.includes('Unimed'))).toBe(true);
+});
+
+test('relato do filho mantém contexto, permite resumo e recomeça com outra pessoa', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const first = await send(page, 'Meu filho está com dor dor nas costas');
+  expect(first.context?.care?.questions).toEqual(['age_group']);
+  const age = await send(page, 'Ele tem 8');
+  expect(age.context?.episode?.ageYears).toBe(8);
+  await expect(page.locator('.assistant-message').last()).toContainText('8 anos');
+  await page.getByRole('button', { name: 'Como funciona', exact: true }).click();
+  await page.getByRole('button', { name: 'Assistente de saúde', exact: true }).click();
+  const recap = await send(page, 'O que eu te falei até agora?');
+  expect(recap.answer).toContain('nas costas');
+  expect(recap.context?.care).toEqual(age.context?.care);
+  const detail = await send(page, 'Começou ontem, não tenho outros sintomas.');
+  expect(detail.context?.care?.questions).toContain('prior_history');
+  await expect(page.locator('.assistant-message').last().locator('.clinic-card')).toHaveCount(0);
+  const end = await send(page, 'Sem queda, é a primeira vez.');
+  expect(end.specialty?.id).toBe('pediatria');
+  await expect(
+    page
+      .locator('.assistant-message')
+      .last()
+      .getByRole('heading', { name: 'Pediatria', exact: true }),
+  ).toBeVisible();
+  const sent = page.waitForRequest((request) => request.url().endsWith('/api/chat'));
+  const sibling = await send(page, 'Meu outro filho está com dor de barriga');
+  expect((await sent).postDataJSON().history).toEqual([]);
+  expect(sibling.context?.care?.questions).toEqual(['age_group']);
+  expect(sibling.context?.episode?.ageYears).toBeNull();
+  await page.getByRole('button', { name: 'Nova conversa', exact: true }).click();
+  const fresh = await send(page, 'O que eu te falei até agora?');
+  expect(fresh.answer).toContain('Ainda não recebi');
+  expect(fresh.context).toBeNull();
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(
+    /nas costas|Ele tem 8|ageYears/,
+  );
 });

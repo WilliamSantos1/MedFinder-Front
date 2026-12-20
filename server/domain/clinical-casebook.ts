@@ -1,3 +1,4 @@
+import { visibleSkinChanges } from './skin-presentation.js';
 import type { PatientProfile } from './patient.js';
 import { positiveEvidenceText } from './negated-evidence.js';
 import { normalize } from './text.js';
@@ -208,16 +209,16 @@ const D: readonly CaseDefinition[] = [
     all: [/\b(?:pelve|pelvica|virilha|pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano|quadril)\b/, /\b(?:corrida|correu|academia|treino|esforco|musculacao)\b/, /\b(?:dor|fisgada|puxao|espasmo)\b/],
     referrals: [{ id: 'ortopedia', score: 30 }, { id: 'clinica-medica', score: 27 }] },
   { id: 'pelvic-urinary', category: 'pelvic', sourceId: 'primary-referral', reason: 'Dor pélvica com disúria ou alteração urinária exige avaliar o trato urinário',
-    all: [/\b(?:pelve|pelvica|baixo ventre|virilha|pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano)\b/, /\b(?:ardencia ao urinar|dor ao urinar|urina com sangue|urinar muito|bexiga)\b/],
+    all: [/\b(?:pelve|pelvica|baixo ventre|virilha|pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano)\b/, /\b(?:(?:ardencia|dor|ardor) (?:ao|para) urinar|urina com sangue|urinar muito|bexiga)\b/],
     referrals: [{ id: 'urologia', score: 30 }, { id: 'clinica-medica', score: 27 }] },
   { id: 'pelvic-gynecologic', category: 'pelvic', sourceId: 'primary-referral', reason: 'Dor pélvica associada a sangramento/ciclo ou sintomas ginecológicos',
     all: [/\b(?:pelve|pelvica|baixo ventre|virilha|pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano)\b/, /\b(?:menstrual|menstruacao|sangramento vaginal|corrimento vaginal|ovario|utero)\b/],
     referrals: [{ id: 'ginecologia', score: 32 }, { id: 'clinica-medica', score: 27 }] },
   { id: 'urinary-burning', category: 'urinary', sourceId: 'primary-referral', reason: 'Ardência ao urinar/dor urinária: avaliação do trato urinário, sem afirmar infecção',
-    all: [/\b(?:ardencia ao urinar|dor ao urinar|queima ao urinar|urina ardendo|ardor na urina|disuria)\b/],
+    all: [/\b(?:(?:ardencia|dor|ardor) (?:ao|para) urinar|queima ao urinar|urina ardendo|ardor na urina|disuria)\b/],
     referrals: [{ id: 'urologia', score: 28 }, { id: 'clinica-medica', score: 26 }] },
   { id: 'urinary-fever-flank', category: 'urinary', sourceId: 'primary-referral', reason: 'Febre com dor lombar/flanco e queixa urinária pede avaliação presencial rápida',
-    all: [/\b(?:febre|calafri\w*)\b/, /\b(?:ardencia ao urinar|dor ao urinar|urina|bexiga|disuria)\b/, /\b(?:rins?|flanco|lombar|costas)\b/],
+    all: [/\b(?:febre|calafri\w*)\b/, /\b(?:(?:ardencia|dor|ardor) (?:ao|para) urinar|urina|bexiga|disuria)\b/, /\b(?:rins?|flanco|lombar|costas)\b/],
     referrals: [{ id: 'clinica-medica', score: 31 }, { id: 'urologia', score: 29 }] },
   { id: 'renal-chronic', category: 'urinary', sourceId: 'primary-referral', reason: 'Alteração renal laboratorial ou doença renal conhecida merece avaliação médica',
     all: [/\b(?:creatinina|proteinuria|insuficiencia renal|doenca renal|filtracao renal)\b/],
@@ -352,7 +353,10 @@ function demographicMatch(which: Demographic | undefined, patient: PatientProfil
 /** Deterministic, pre-compiled and bounded: no network calls in the chat hot path. */
 export function matchClinicalCases(evidence: string, patient: PatientProfile): CasebookSignal[] {
   const text = positiveEvidenceText(evidence);
-  return D.filter((scenario) => demographicMatch(scenario.demographic, patient) &&
+  const skin = visibleSkinChanges(text);
+  return D.filter((scenario) =>
+    !(skin && scenario.id === 'neck-mass-persistent') &&
+    demographicMatch(scenario.demographic, patient) &&
     scenario.all.every((pattern) => pattern.test(text)) &&
     !(scenario.none?.some((pattern) => pattern.test(text)) ?? false))
     // The model receives at most four hints: rank higher-evidence and more
@@ -428,7 +432,7 @@ export function casebookUrgency(messages: string[]): 'emergency' | 'prompt' | nu
       has(/\b(?:desidratacao grave|nao consigo beber|nao consegue beber|desmaio|quase desmaio|sangue em grande quantidade nas fezes)\b/)) return 'prompt';
   // Urinary symptoms + fever and flank pain: consider prompt in-person assessment.
   if (has(/\b(?:febre|calafrios?)\b/) &&
-      has(/\b(?:ardencia ao urinar|dor ao urinar|disuria|urina ardendo)\b/) &&
+      has(/\b(?:(?:ardencia|dor|ardor) (?:ao|para) urinar|disuria|urina ardendo)\b/) &&
       has(/\b(?:dor (?:na|nas) costas|dor lombar|dor no flanco|dor (?:nos|no) rins?)\b/)) return 'prompt';
   return null;
 }

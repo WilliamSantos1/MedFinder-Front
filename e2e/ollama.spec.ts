@@ -17,6 +17,13 @@ test('interface identifica IA local e envia relato sem solicitar chave ou consen
       json: {
         id: 'd5358b14-5d54-4d16-9d97-81aa2d757572',
         mode: 'ollama',
+        processing: {
+          inference: 'completed',
+          model: 'qwen3:1.7b',
+          elapsedMs: 2450,
+          generatedQuestions: 0,
+          referralByModel: true,
+        },
         answer: 'Uma avaliação presencial pode ajudar a orientar o próximo passo.',
         urgency: 'routine',
         specialty: { id: 'clinica-medica', name: 'Clínica Médica', reason: 'Avaliação possível.' },
@@ -39,6 +46,9 @@ test('interface identifica IA local e envia relato sem solicitar chave ou consen
   await page.getByLabel('Descreva o que você está sentindo').fill('Estou com dor no pescoço');
   await page.getByRole('button', { name: 'Enviar mensagem' }).click();
   await expect(page.getByText('IA LOCAL', { exact: true })).toBeVisible();
+  await page.getByText(/qwen3:1.7b · 2,45 s/).click();
+  await expect(page.getByText('O RAG de clínicas não foi consultado.')).toBeVisible();
+  await expect(page.getByText(/especialidade proposta pela IA/)).toBeVisible();
   await expect(
     page.getByText('Uma avaliação presencial pode ajudar a orientar o próximo passo.'),
   ).toBeVisible();

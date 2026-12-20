@@ -64,19 +64,15 @@ describe('Revisão de encaminhamentos por quadro completo', () => {
     expect(result.specialtyId).toBe('clinica-medica');
   });
 
-  it('envia evidência resumida ao modelo sem apresentar pontuação como probabilidade', () => {
+  it('envia o relato e opções sem classificação prévia por pontuação', () => {
     const value = JSON.parse(careInput({
       message: 'Dor na clavícula após levantar uma televisão.',
       history: [],
-      navigationHints: [{
-        specialtyId: 'ortopedia',
-        reason: 'dor após esforço',
-        relativePriority: 'primary',
-      }],
-    })) as { navigationHints: Array<{ specialtyId: string; reason: string }> };
-    expect(value.navigationHints).toEqual([{
-      specialtyId: 'ortopedia', reason: 'dor após esforço', relativePriority: 'primary',
-    }]);
+      specialties: [{ id: 'ortopedia', name: 'Ortopedia' }, { id: 'clinica-medica', name: 'Clínica Médica' }],
+    }));
+    expect(value.currentMessage).toContain('clavícula');
+    expect(value.candidateSpecialties).toEqual(['Clínica Médica', 'Ortopedia']);
+    expect(value).not.toHaveProperty('navigationHints');
   });
 });
 

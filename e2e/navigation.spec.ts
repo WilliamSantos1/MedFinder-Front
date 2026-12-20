@@ -1,3 +1,4 @@
+import { mockDrivingRoute } from './route-fixture';
 import { expect, test } from '@playwright/test';
 
 test('relato ocular claro, especialidade canônica e continuidade por proximidade', async ({
@@ -126,6 +127,7 @@ test('relato ocular claro, especialidade canônica e continuidade por proximidad
     .getByRole('button', { name: 'Como chegar' })
     .first();
 
+  await mockDrivingRoute(page);
   await routeButton.click();
 
   const routeDialog = page.getByRole('dialog');

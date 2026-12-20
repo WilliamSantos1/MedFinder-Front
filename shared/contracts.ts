@@ -30,6 +30,7 @@ export const professionalSchema = z
   .strict();
 export type Professional = z.infer<typeof professionalSchema>;
 export const clarificationTopicSchema = z.enum([
+  'main_symptom',
   'location',
   'onset_duration',
   'pattern',
@@ -37,21 +38,45 @@ export const clarificationTopicSchema = z.enum([
   'trigger',
   'impact',
   'age_group',
+  'prior_history',
+  'height',
 ]);
 export type ClarificationTopic = z.infer<typeof clarificationTopicSchema>;
 export const careContextSchema = z
   .object({
     questions: z.array(clarificationTopicSchema).max(2),
-    askedTopics: z.array(clarificationTopicSchema).max(7),
+    questionTexts: z.array(z.string().max(700)).max(2).optional(),
+    askedTopics: z.array(clarificationTopicSchema).max(clarificationTopicSchema.options.length),
     round: z.number().int().min(1).max(3),
     // Answers belong to the current clinical episode, never the full chat.
-    answeredTopics: z.array(clarificationTopicSchema).max(7).optional(),
-    interview: z.array(z.object({
-      topics: z.array(clarificationTopicSchema).max(2),
-      answer: z.string().max(2000),
-    }).strict()).max(3).optional(),
+    answeredTopics: z
+      .array(clarificationTopicSchema)
+      .max(clarificationTopicSchema.options.length)
+      .optional(),
+    interview: z
+      .array(
+        z
+          .object({
+            topics: z.array(clarificationTopicSchema).max(2),
+            answer: z.string().max(2000),
+          })
+          .strict(),
+      )
+      .max(3)
+      .optional(),
   })
   .strict();
+// Ephemeral, returned to this chat only. Never use this data as model instructions.
+export const episodeSchema = z
+  .object({
+    messages: z.array(z.string().trim().min(1).max(2000)).min(1).max(10),
+    previousReply: z.string().max(360).optional(),
+    ageYears: z.number().min(0).max(120).nullable(),
+    adultReported: z.boolean(),
+    specialtyId: idSchema.nullable(),
+  })
+  .strict();
+export type Episode = z.infer<typeof episodeSchema>;
 export const chatContextSchema = z
   .object({
     specialtyId: idSchema.nullable(),
@@ -59,10 +84,18 @@ export const chatContextSchema = z
     city: z.string().trim().max(80),
     insurance: z.string().trim().max(80),
     care: careContextSchema.optional(),
-    symptomState: z.array(z.object({
-      key: z.string().min(2).max(50),
-      status: z.enum(['active', 'resolved', 'denied']),
-    }).strict()).max(32).optional(),
+    episode: episodeSchema.optional(),
+    symptomState: z
+      .array(
+        z
+          .object({
+            key: z.string().min(2).max(50),
+            status: z.enum(['active', 'resolved', 'denied']),
+          })
+          .strict(),
+      )
+      .max(32)
+      .optional(),
     catalog: z
       .object({
         scope: z.enum(['all', 'selection']),
@@ -207,11 +240,34 @@ export const modelAnswerFormat = z
       })
       .strict()
       .nullable(),
-    // The model selects topics; only backend-owned questions reach the interface.
+    // Local contracts also accept a validated wording aligned with each topic.
     questions: z.array(clarificationTopicSchema).max(2),
   })
   .strict();
-export const modelAnswerSchema = modelAnswerFormat;
+const wording = z.string().trim().min(1).max(300);
+const turnIntent = z.enum(['care', 'about', 'recall_age', 'recap', 'explain', 'other']);
+const reply = z.string().trim().max(360);
+// Optional when parsing older adapters. Live models must write both fields.
+const dialogueFields = { reply: reply.optional(), intent: turnIntent.optional() };
+export const modelAnswerSchema = modelAnswerFormat.extend({
+  ...dialogueFields,
+  wording: z.array(wording).max(2).optional(),
+});
+// The wire format keeps each question next to its topic, even when reordered.
+export const interviewFormat = modelAnswerFormat.extend({
+  ...dialogueFields,
+  questions: z.array(z.object({ topic: clarificationTopicSchema, text: wording }).strict()).max(2),
+});
+export const dialogueFormat = interviewFormat.extend({ intent: turnIntent, reply });
+export const presentationFormat = z.object({ reply }).strict();
+export function parseInterview(raw: unknown): ModelAnswer {
+  const result = interviewFormat.parse(raw);
+  return {
+    ...result,
+    questions: result.questions.map(({ topic }) => topic),
+    ...(result.questions.length ? { wording: result.questions.map(({ text }) => text) } : {}),
+  };
+}
 export type ModelAnswer = z.infer<typeof modelAnswerSchema>;
 
 export const feedbackReasonSchema = z.enum([
@@ -247,6 +303,7 @@ export type FeedbackRequest = z.infer<typeof feedbackRequestSchema>;
 export const responseModeSchema = z.enum([
   'demo',
   'openai',
+  'openrouter',
   'ollama',
   'safety',
   'fallback',
@@ -275,6 +332,38 @@ export const chatResponseSchema = z
     ragStatus: z.enum(['skipped', 'not_indexed', 'available', 'no_matches', 'unavailable']),
     locationUsed: z.boolean(),
     mode: responseModeSchema,
+    processing: z
+      .object({
+        inference: z.enum(['completed', 'failed', 'skipped']),
+        model: z.string().max(150).nullable(),
+        elapsedMs: z.number().int().nonnegative(),
+        generatedQuestions: z.number().int().min(0).max(2),
+        referralByModel: z.boolean(),
+        answerSource: z
+          .enum(['model', 'mixed', 'memory', 'system', 'catalog', 'safety'])
+          .optional(),
+        errorCode: z
+          .enum([
+            'invalid_key',
+            'credits',
+            'forbidden',
+            'rate_limit',
+            'offline',
+            'timeout',
+            'missing_model',
+            'remote_model',
+            'incompatible',
+            'memory',
+            'busy',
+            'http',
+            'truncated',
+            'invalid_output',
+            'provider',
+          ])
+          .optional(),
+      })
+      .strict()
+      .optional(),
     notice: z.string(),
     feedback: z.object({ token: z.string(), reasons: z.array(feedbackReasonSchema) }).nullable(),
   })
@@ -297,8 +386,10 @@ export interface CatalogMeta {
   cities: string[];
   insurances: string[];
   specialties: Specialty[];
-  mode: 'demo' | 'openai' | 'ollama';
+  mode: 'demo' | 'openai' | 'ollama' | 'openrouter';
   chatTimeoutMs?: number;
+  localModelAvailable?: boolean;
+  localModelError?: string;
   demoData: boolean;
   requiresConsent: boolean;
   knowledge: { indexedDocuments: number; demoDocuments: number; needsReindex: boolean };

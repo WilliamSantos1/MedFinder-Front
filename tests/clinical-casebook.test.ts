@@ -61,19 +61,17 @@ describe('Base de cenários clínicos de navegação, com fontes e sem diagnóst
     expect(detectUrgency([...messages])).toBe(expected);
   });
 
-  it('Qwen recebe pistas resumidas de cenário com fonte, sem diagnosticar', () => {
+  it('validação local mantém cenários com fonte fora do contexto do Qwen', () => {
     const message = 'Unha do dedo indicador imprensada na cama e dolorida.';
     const input = JSON.parse(careInput({
       message,
       history: [],
       specialties: [{ id: 'ortopedia', name: 'Ortopedia e Traumatologia' }],
     }));
-    expect(input.clinicalCasebookHints).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        possibleSpecialties: expect.arrayContaining(['ortopedia']),
-        reference: expect.stringContaining('https://'),
-      }),
-    ]));
+    expect(input).not.toHaveProperty('clinicalCasebookHints');
+    const cases = matchClinicalCases(message, patientProfile([message]));
+    expect(cases.some(c => c.referrals.some(r => r.id === 'ortopedia') &&
+      CASEBOOK_REFERENCES[c.sourceId]?.startsWith('https://'))).toBe(true);
     expect(JSON.stringify(input)).not.toContain('diagnóstico confirmado');
   });
 

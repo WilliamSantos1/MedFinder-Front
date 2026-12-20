@@ -3,6 +3,14 @@ import type { ChatResponse } from '../../../shared/contracts';
 import { ClinicCard } from '../clinics/ClinicCard';
 import { ResponseFeedback } from './ResponseFeedback';
 
+const sourceLabels = {
+  model: 'A IA escreveu a resposta, que passou pelas verificações do MedFinder.',
+  mixed: 'A IA redigiu o texto e o MedFinder completou a idade ou a especialidade já verificada.',
+  memory: 'Usei as informações que você forneceu neste atendimento.',
+  system: 'O texto principal vem do MedFinder.',
+  catalog: 'Os dados vêm do catálogo de clínicas.',
+  safety: 'Este aviso segue as regras de segurança do MedFinder.',
+};
 const messages: Partial<Record<ChatResponse['status'], string>> = {
   specialty_unrecognized:
     'Não foi possível reconhecer a especialidade sugerida. Nenhuma clínica foi selecionada automaticamente.',
@@ -16,9 +24,24 @@ interface Coordinates {
   longitude: number;
 }
 
-export function AssistantMessage({ response,  userLocation }: { response: ChatResponse, userLocation: Coordinates |null}) {
+export function AssistantMessage({
+  response,
+  userLocation,
+}: {
+  response: ChatResponse;
+  userLocation: Coordinates | null;
+}) {
+  const trace = response.processing;
   const urgent = response.urgency === 'emergency' || response.urgency === 'prompt';
 
+  const shortTurn =
+    !urgent &&
+    !response.specialty &&
+    !response.clinics.length &&
+    response.mode !== 'safety' &&
+    response.mode !== 'fallback' &&
+    response.mode !== 'catalog' &&
+    (response.status === 'ok' || response.status === 'needs_information');
   return (
     <article className={`assistant-message ${urgent ? 'urgent-message' : ''}`}>
       <div className="message-author">
@@ -32,9 +55,17 @@ export function AssistantMessage({ response,  userLocation }: { response: ChatRe
                 ? 'ATENÇÃO'
                 : response.mode === 'catalog'
                   ? 'CATÁLOGO'
-                  : response.mode === 'ollama'
-                    ? 'IA LOCAL'
-                    : 'IA · ORIENTAÇÃO'}
+                  : response.mode === 'safety'
+                    ? 'SEGURANÇA'
+                    : trace?.answerSource === 'memory'
+                      ? 'MEMÓRIA'
+                      : trace?.inference === 'skipped' || trace?.inference === 'failed'
+                        ? 'RESPOSTA LOCAL'
+                        : response.mode === 'ollama'
+                          ? 'IA LOCAL'
+                          : response.mode === 'openrouter'
+                            ? 'IA · OPENROUTER'
+                            : 'IA · ORIENTAÇÃO'}
         </span>
       </div>
       {urgent && (
@@ -58,7 +89,9 @@ export function AssistantMessage({ response,  userLocation }: { response: ChatRe
               {response.intent === 'care_navigation'
                 ? urgent
                   ? 'Área relacionada à avaliação'
-                  : 'Especialidade sugerida'
+                  : response.specialty.id === 'clinica-medica'
+                    ? 'Atendimento inicial'
+                    : 'Especialidade sugerida'
                 : 'Especialidade pesquisada'}
             </small>
             <h3>{response.specialty.name}</h3>
@@ -69,8 +102,13 @@ export function AssistantMessage({ response,  userLocation }: { response: ChatRe
       {messages[response.status] && <p className="empty-inline">{messages[response.status]}</p>}
       {response.questions.length > 0 && (
         <div className="follow-up">
-          <strong>Para entender melhor</strong>
-          <ul className='question-box list-disc list-inside'>
+          <ul
+            className={
+              response.questions.length === 1
+                ? 'single-question'
+                : 'question-box list-disc list-inside'
+            }
+          >
             {response.questions.map((question) => (
               <li key={question}>{question}</li>
             ))}
@@ -86,12 +124,7 @@ export function AssistantMessage({ response,  userLocation }: { response: ChatRe
             clínica.
           </p>
           {response.clinics.map((clinic) => (
-            <ClinicCard
-              key={clinic.id}
-              clinic={clinic}
-              compact
-              userLocation={userLocation}
-            />
+            <ClinicCard key={clinic.id} clinic={clinic} compact userLocation={userLocation} />
           ))}
         </section>
       )}
@@ -134,8 +167,62 @@ export function AssistantMessage({ response,  userLocation }: { response: ChatRe
           </ul>
         </details>
       )}
-      <p className="response-notice">{response.notice}</p>
-      <ResponseFeedback response={response} />
+      <div className={shortTurn ? 'turn-tools compact-turn' : 'turn-tools'}>
+        {trace && response.mode !== 'demo' && (
+          <details className="source-details processing-details">
+            <summary>
+              {trace.inference === 'completed'
+                ? trace.model +
+                  ' · ' +
+                  (trace.elapsedMs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) +
+                  ' s'
+                : trace.inference === 'failed'
+                  ? 'Falha na consulta ao modelo'
+                  : 'Sem geração por IA'}
+            </summary>
+            {trace.answerSource && <p>{sourceLabels[trace.answerSource]}</p>}
+            {trace.inference === 'failed' && (
+              <p>
+                {trace.model} · {trace.errorCode ?? 'provider'} ·{' '}
+                {(trace.elapsedMs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} s
+                {response.mode === 'fallback' && ' · Nenhuma orientação foi gerada.'}
+              </p>
+            )}
+            {trace.inference === 'completed' && (
+              <p>
+                O modelo analisou a mensagem e o contexto disponível.
+                {trace.generatedQuestions > 0 &&
+                  ' A IA escreveu ' +
+                    trace.generatedQuestions +
+                    (trace.generatedQuestions === 1 ? ' pergunta.' : ' perguntas.')}
+                {response.questions.length > trace.generatedQuestions &&
+                  ' O sistema incluiu perguntas de verificação.'}
+                {trace.referralByModel &&
+                  ' A especialidade proposta pela IA passou pela validação do sistema.'}
+                {response.specialty &&
+                  !trace.referralByModel &&
+                  !urgent &&
+                  (response.specialty.id === 'clinica-medica'
+                    ? ' O relato ainda não permitiu escolher uma área específica.'
+                    : ' O sistema selecionou a especialidade com base nos sinais relatados.')}
+              </p>
+            )}
+            <p>
+              {
+                {
+                  skipped: 'O RAG de clínicas não foi consultado.',
+                  available: 'O RAG recuperou documentos das clínicas selecionadas.',
+                  not_indexed: 'Sem documentos de clínicas indexados para esta consulta.',
+                  no_matches: 'O RAG não encontrou trechos relevantes das clínicas selecionadas.',
+                  unavailable: 'O RAG de clínicas está indisponível.',
+                }[response.ragStatus]
+              }
+            </p>
+          </details>
+        )}
+        {!shortTurn && <p className="response-notice">{response.notice}</p>}
+        <ResponseFeedback response={response} />
+      </div>
     </article>
   );
 }

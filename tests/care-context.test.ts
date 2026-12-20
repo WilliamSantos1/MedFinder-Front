@@ -191,7 +191,7 @@ describe('Idade de quem apresenta o sintoma', () => {
       'Qual é a idade da sua filha? Informe em anos ou, se for bebê, em meses.',
     ]);
 
-    expect(generate).not.toHaveBeenCalled();
+    expect(generate).toHaveBeenCalledTimes(1);
     expect(embed).not.toHaveBeenCalled();
   });
 
@@ -240,7 +240,7 @@ describe('Idade de quem apresenta o sintoma', () => {
         result.questions.join(' '),
       ).toContain('idade da sua filha');
 
-      expect(generate).not.toHaveBeenCalled();
+      expect(generate).toHaveBeenCalledTimes(1);
     },
   );
 
@@ -309,7 +309,7 @@ describe('Idade de quem apresenta o sintoma', () => {
       'idade da sua filha',
     );
 
-    expect(generate).not.toHaveBeenCalled();
+    expect(generate).toHaveBeenCalledTimes(2);
   });
 
   it('trocar a pessoa impede herdar a idade anterior', async () => {

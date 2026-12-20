@@ -59,7 +59,7 @@ const ingestion =
 const overdoseSignal =
   /\b(?:muit[oa]s?|vari[oa]s?|demais|dose dupla|dose tripla|dose maior|superdose|quantidade excessiva|em excesso|mais do que|acima do|sem querer|por engano|acidentalmente|dose errada|frasco inteiro|caixa inteira|\d{2,}\s*(?:comprimidos?|capsulas?|gotas?))\b/;
 
-function hasMedicationSignal(text: string) {
+export function hasMedicationSignal(text: string) {
   return medicationTerms.test(text) || medicationLikeName.test(text);
 }
 

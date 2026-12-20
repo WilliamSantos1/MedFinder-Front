@@ -1,0 +1,56 @@
+[
+  {
+    "inference": "completed",
+    "model": "qwen3:1.7b",
+    "elapsedMs": 2834,
+    "generatedQuestions": 1,
+    "referralByModel": false,
+    "mode": "ollama",
+    "clinicRag": "skipped"
+  },
+  {
+    "inference": "completed",
+    "model": "qwen3:1.7b",
+    "elapsedMs": 9275,
+    "generatedQuestions": 2,
+    "referralByModel": false,
+    "mode": "ollama",
+    "clinicRag": "skipped"
+  },
+  {
+    "inference": "skipped",
+    "model": null,
+    "elapsedMs": 0,
+    "generatedQuestions": 0,
+    "referralByModel": false,
+    "mode": "ollama",
+    "clinicRag": "skipped"
+  },
+  {
+    "inference": "completed",
+    "model": "qwen3:1.7b",
+    "elapsedMs": 10987,
+    "generatedQuestions": 0,
+    "referralByModel": false,
+    "mode": "ollama",
+    "clinicRag": "skipped"
+  },
+  {
+    "inference": "completed",
+    "model": "qwen3:1.7b",
+    "elapsedMs": 4244,
+    "generatedQuestions": 0,
+    "referralByModel": false,
+    "mode": "ollama",
+    "clinicRag": "available"
+  },
+  {
+    "inference": "skipped",
+    "model": null,
+    "elapsedMs": 0,
+    "generatedQuestions": 0,
+    "referralByModel": false,
+    "mode": "catalog",
+    "clinicRag": "skipped"
+  }
+]

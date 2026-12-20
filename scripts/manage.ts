@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { clinicSchema, clinicDocumentSchema, type ClinicDocument } from '../shared/contracts.js';
 import { createProvider } from '../server/ai/factory.js';
-import { OllamaError } from '../server/ai/ollama.js';
+import { ProviderError } from '../server/ai/provider.js';
 import { readConfig } from '../server/config.js';
 import { SpecialtyRepository } from '../server/db/specialties.js';
 import { FeedbackRepository } from '../server/db/feedback.js';
@@ -139,7 +139,10 @@ main().catch((error: unknown) => {
   // Schema/config messages are safe; SDK/network errors may embed sensitive data.
   if (error instanceof z.ZodError)
     console.error('Arquivo inválido. Consulte os campos e limites em shared/contracts.ts.');
-  else if (error instanceof OllamaError || (error instanceof Error && error.constructor === Error))
+  else if (
+    error instanceof ProviderError ||
+    (error instanceof Error && error.constructor === Error)
+  )
     console.error(error.message);
   else console.error('Operação interrompida. Verifique a configuração, a conexão e os dados.');
   process.exitCode = 1;

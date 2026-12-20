@@ -37,9 +37,27 @@ export function ChatPanel(props: CareFilterProps) {
   // The API can issue a local emergency response without sending data to the AI.
   // It enforces consent before any request reaches the external provider.
   const ready = Boolean(props.catalog);
+  const lastAttempt = messages.findLast(
+    (item) => item.role === 'assistant' && item.response.processing?.inference !== 'skipped',
+  );
+  const trace = lastAttempt?.role === 'assistant' ? lastAttempt.response.processing : undefined;
+  const localIssue =
+    trace?.inference === 'failed'
+      ? 'A última consulta à IA falhou · veja os detalhes na conversa'
+      : trace?.inference === 'completed'
+        ? null
+        : props.catalog?.localModelAvailable === false
+          ? props.catalog.localModelError || 'Confira o Ollama com npm run diagnostico'
+          : null;
   useEffect(() => {
     const area = scrollArea.current;
-    if (area && (messages.length > 0 || pending)) area.scrollTop = area.scrollHeight;
+    if (!area || !messages.length) return;
+    const last = area.lastElementChild;
+    area.scrollTop = area.scrollHeight;
+    // A long list of clinics should open at the answer, not its last card.
+    if (!pending && last && last.clientHeight > area.clientHeight) {
+      area.scrollTop += last.getBoundingClientRect().top - area.getBoundingClientRect().top - 12;
+    }
   }, [messages, pending]);
 
   async function submit() {
@@ -50,7 +68,8 @@ export function ChatPanel(props: CareFilterProps) {
       .map((item) => item.text);
     const newPatient = clearlyChangedPatient(message, priorUserMessages);
     const resetChatInsurance =
-      newPatient && chatAppliedInsurance.current !== null &&
+      newPatient &&
+      chatAppliedInsurance.current !== null &&
       chatAppliedInsurance.current === props.insurance;
     const insuranceForRequest = resetChatInsurance ? '' : props.insurance;
     if (resetChatInsurance) {
@@ -58,14 +77,17 @@ export function ChatPanel(props: CareFilterProps) {
       props.onInsuranceChange('');
     }
     setInput('');
-    const response = await send({
-      message,
-      city: props.city,
-      insurance: insuranceForRequest,
-      consent,
-      location: searchLocation(props.geolocation.location),
-    }, { newPatient });
-    if (!response) setInput((draft) => draft || message);
+    const response = await send(
+      {
+        message,
+        city: props.city,
+        insurance: insuranceForRequest,
+        consent,
+        location: searchLocation(props.geolocation.location),
+      },
+      { newPatient },
+    );
+    if (!response || response.status === 'llm_unavailable') setInput((draft) => draft || message);
     else if (
       response.context &&
       response.mode !== 'safety' &&
@@ -100,13 +122,15 @@ export function ChatPanel(props: CareFilterProps) {
         <div>
           <h2>Assistente MedFinder</h2>
           <p>
-            <span className={`status-dot ${!props.catalog ? 'offline' : ''}`} />
+            <span className={`status-dot ${!props.catalog || localIssue ? 'offline' : ''}`} />
             {props.catalog
               ? props.catalog.mode === 'demo'
                 ? 'Modo demonstração'
                 : props.catalog.mode === 'ollama'
-                  ? 'IA local · Ollama'
-                  : 'IA · orientação de atendimento'
+                  ? (localIssue ?? 'IA local · Ollama')
+                  : props.catalog.mode === 'openrouter'
+                    ? 'IA online · OpenRouter'
+                    : 'IA online · OpenAI'
               : 'Conectando ao serviço…'}
           </p>
         </div>
@@ -138,7 +162,7 @@ export function ChatPanel(props: CareFilterProps) {
             <p>
               Conte seu desconforto ou pergunte sobre clínicas.
               <br />
-              Busque por especialidade, convênio ou proximidade.
+              Posso fazer perguntas e lembrar suas respostas nesta conversa.
             </p>
             <div className="suggestions">
               {suggestions.map((suggestion) => (
@@ -161,7 +185,11 @@ export function ChatPanel(props: CareFilterProps) {
               <p>{message.text}</p>
             </div>
           ) : (
-            <AssistantMessage key={message.id} response={message.response} userLocation={props.geolocation.location}/>
+            <AssistantMessage
+              key={message.id}
+              response={message.response}
+              userLocation={props.geolocation.location}
+            />
           ),
         )}
         {pending && (
@@ -169,7 +197,7 @@ export function ChatPanel(props: CareFilterProps) {
             <LoaderCircle className="spin" size={17} />
             <span>
               {props.catalog?.mode === 'ollama'
-                ? 'A IA local está preparando a orientação. A primeira resposta pode demorar…'
+                ? 'Processando a mensagem… A primeira consulta ao modelo local pode demorar.'
                 : 'Consultando informações e opções de atendimento…'}
             </span>
           </div>
@@ -185,7 +213,9 @@ export function ChatPanel(props: CareFilterProps) {
               disabled={pending}
             />
             <span>
-              Autorizo o envio do relato e das mensagens recentes à OpenAI para gerar a orientação.
+              {props.catalog.mode === 'openrouter'
+                ? 'Autorizo o envio do relato e do contexto deste atendimento ao OpenRouter e ao provedor do modelo para gerar a orientação.'
+                : 'Autorizo o envio do relato e do contexto deste atendimento à OpenAI para gerar a orientação.'}{' '}
               Evitarei dados de identificação.
             </span>
           </label>

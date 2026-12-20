@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
-import { modelAnswerFormat, modelAnswerSchema } from '../../shared/contracts.js';
+import { dialogueFormat, parseInterview } from '../../shared/contracts.js';
 import type { Config } from '../config.js';
 import { careInstructions, careInput } from './prompt.js';
 import { EMBEDDING_DIMENSIONS, type AIProvider } from './provider.js';
@@ -14,6 +14,7 @@ export function createOpenAIProvider(config: Config, transport?: typeof fetch): 
   });
   return {
     mode: 'openai',
+    modelName: config.OPENAI_MODEL,
     embeddingDimensions: EMBEDDING_DIMENSIONS,
     embeddingModel: `${config.EMBEDDING_MODEL}:${EMBEDDING_DIMENSIONS}`,
     async embed(texts) {
@@ -30,7 +31,7 @@ export function createOpenAIProvider(config: Config, transport?: typeof fetch): 
       return embeddings;
     },
     async generate(input) {
-      const response = await client.responses.parse({
+      const response = await client.responses.create({
         model: config.OPENAI_MODEL,
         store: false,
         instructions: careInstructions,
@@ -40,12 +41,12 @@ export function createOpenAIProvider(config: Config, transport?: typeof fetch): 
             content: careInput(input),
           },
         ],
-        max_output_tokens: 300,
-        text: { format: zodTextFormat(modelAnswerFormat, 'care_navigation') },
+        max_output_tokens: 440,
+        text: { format: zodTextFormat(dialogueFormat, 'care_navigation') },
       });
-      if (!response.output_parsed || response.status !== 'completed')
+      if (!response.output_text || response.status !== 'completed')
         throw new Error('Resposta indisponível ou recusada.');
-      return modelAnswerSchema.parse(response.output_parsed);
+      return parseInterview(JSON.parse(response.output_text));
     },
   };
 }

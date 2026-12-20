@@ -1,33 +1,25 @@
 # Arquitetura MedFinder 3.0
 
-## Objetivo
+## Da conversa ao catálogo
 
-Transformar texto livre em uma **rota de atendimento**, não em diagnóstico. A saída clínica principal é uma especialidade canônica; a saída operacional é um conjunto de clínicas compatíveis com os filtros selecionados.
-
-## Pipeline
+A configuração padrão em desenvolvimento usa o Ollama local. A demonstração continua disponível de forma explícita para testes isolados.
 
 ```mermaid
 flowchart TD
-  A[Mensagem do usuário] --> B{Urgência / intoxicação / medicação?}
-  B -- sim --> C[Resposta de segurança]
-  B -- não --> D{Pedido explícito de catálogo?}
-  D -- sim --> E[SQL catálogo]
-  D -- não --> F[Perfil mínimo + continuidade]
-  F --> G[Roteador híbrido de queixas]
-  G --> H{Alta confiança?}
-  H -- sim --> I[Especialidade canônica - fast path]
-  H -- não --> J{Falta 1 detalhe discriminante?}
-  J -- sim --> K[1 pergunta objetiva]
-  J -- não --> L[Qwen local: shortlist ou taxonomia ativa]
-  L --> M[Validação canônica + allowedIds]
-  M --> N{válida?}
-  N -- sim --> I
-  N -- não --> O[Fallback Clínica Médica/Pediatria]
-  I --> P[SQL: especialidade + cidade + convênio]
-  O --> P
-  P --> Q[Ordenação por proximidade se coordenadas verificadas]
-  Q --> R[RAG bge-m3 restrito aos clinicIds]
-  R --> S[Resposta controlada + fontes + feedback]
+  A["Mensagem e episódio atual"] --> B{"Exige ação de segurança?"}
+  B -->|Sim| C["Orientação imediata"]
+  B -->|Não| D{"Tipo de mensagem"}
+  D -->|Lembrança ou confirmação| E["Memória da aba"]
+  D -->|Pedido de catálogo| F["Filtros em SQL"]
+  D -->|Relato ou complemento| G["Modelo com contexto da entrevista"]
+  G -->|Falha| H["Aviso de indisponibilidade"]
+  G -->|Resposta| I{"Validação pelo servidor"}
+  I -->|Alerta| C
+  I -->|Faltam dados| J["Até duas perguntas"]
+  I -->|Área validada ou porta de entrada geral| F
+  F -->|Busca simples| K["Resultados do catálogo"]
+  F -->|Documentos complementares| L["RAG restrito às clínicas filtradas"]
+  L --> K
 ```
 
 ## 1. Segurança determinística
@@ -48,38 +40,15 @@ Isso reduz latência e evita que um modelo pequeno precise decidir sozinho quest
 
 A regra é de **navegação**, não de diagnóstico.
 
-### Fast path
+### Limites das regras locais
 
-Uma candidata só vira rota determinística quando o escore e a margem sobre alternativas são altos. Exemplos: queixa ocular → Oftalmologia; tireoide → Endocrinologia; varizes → Cirurgia Vascular/Angiologia; próstata → Urologia.
+Somente a demonstração pode concluir a queixa normal com base na pontuação local. Com IA, o servidor valida os tópicos obrigatórios e restringe as candidatas. O modelo interpreta o relato mesmo quando faltam idade ou correspondências no vocabulário. As rotas de emergência, limites de medicação, memória, confirmação e consultas administrativas têm tratamento próprio.
 
-### Ambiguidade
+## 3. Entrevista com IA
 
-Exemplos como rinite, tontura ou coceira em uma região musculoesquelética geram shortlist. O Qwen recebe somente candidatas autorizadas. O backend rejeita qualquer especialidade que não esteja em `allowedIds`.
+O Qwen recebe mensagem atual, histórico do episódio, perfil, sintomas, perguntas anteriores, respostas, assuntos pendentes e opções de especialidade em ordem alfabética. Os textos das clínicas, correspondências de palavras, prioridades do roteador e trechos de diretrizes clínicas ficam fora do prompt. A geração produz perguntas curtas com tópico, urgência e especialidade candidata. A aplicação preserva verificações obrigatórias e usa perguntas revisadas quando necessário.
 
-### Fallback universal de navegação
-
-Se a queixa é médica mas não permite uma especialidade específica, o sistema conserva um caminho:
-
-- paciente adulto/idade desconhecida → Clínica Médica;
-- criança/adolescente conhecido → Pediatria.
-
-Esse fallback evita o antigo dead-end “não consegui validar” sem fingir precisão inexistente.
-
-## 3. Qwen como árbitro semântico, não como sistema inteiro
-
-Modelo recomendado: `qwen3:1.7b` local via Ollama.
-
-O modelo recebe:
-
-- mensagem atual redigida;
-- histórico recente redigido;
-- perfil mínimo de paciente;
-- especialidades candidatas autorizadas;
-- perguntas anteriores.
-
-Retorna JSON mínimo: urgência, especialidade ou `null`, e no máximo poucos tópicos estruturados. O texto exibido ao usuário é controlado pelo backend.
-
-Configuração: `think:false`, temperatura baixa, contexto 4096, `num_predict` curto, `keep_alive` e cache temporário da validação do modelo.
+Se a proposta for rejeitada, o servidor pode apresentar uma porta de entrada geral, identificada no detalhe da resposta. Falhas do provedor interrompem a orientação sem inventar perguntas ou clínicas. O modo `demo` continua separado e explícito. Ver [evidências de execução](IA-E-CATALOGO.md).
 
 ## 4. Continuidade da conversa
 

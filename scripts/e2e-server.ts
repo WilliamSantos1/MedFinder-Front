@@ -40,7 +40,9 @@ await new CatalogRepository(db, true).import(
     }),
   ),
 );
-const app = await buildApp(config, db, demoProvider);
+// All simulated desktop and mobile clients use the same loopback IP.
+// Isolate their aggregate quota from the normal single-client setting.
+const app = await buildApp({ ...config, CHAT_RATE_LIMIT: 300 }, db, demoProvider);
 app.addHook('onClose', () => db.close());
 await app.listen({ port: config.PORT, host: config.HOST });
 for (const signal of ['SIGTERM', 'SIGINT'])

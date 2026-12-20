@@ -115,12 +115,13 @@ describe('Vocabulário anatômico e sintomas em português brasileiro', () => {
     expect(conversation.history).toEqual([initial]);
   });
 
-  it('oferece pistas semânticas para o Qwen sem restringir a taxonomia', () => {
+  it('preserva o relato para o modelo e restringe o vocabulário à validação local', () => {
     const input = JSON.parse(careInput({
       message: 'Meu pai sentiu uma dor no tríceps depois do treino',
       history: [], specialties: [],
-    })) as { vocabularyHints: Array<{ specialtyId: string }> };
-    expect(input.vocabularyHints.some((candidate) => candidate.specialtyId === 'ortopedia')).toBe(true);
+    }));
+    expect(input.currentMessage).toContain('tríceps');
+    expect(input).not.toHaveProperty('vocabularyHints');
     expect(hasVocabularyHealthTerm('desinteria')).toBe(true);
     expect(vocabularyMatches('dor nas amígdalas').some((candidate) => candidate.specialtyId === 'otorrinolaringologia')).toBe(true);
   });

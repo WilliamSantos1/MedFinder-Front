@@ -1,5 +1,6 @@
 import type { ChatContext, ClarificationTopic } from '../../shared/contracts.js';
 import { normalize } from './text.js';
+import { positiveEvidenceText } from './negated-evidence.js';
 import { hasMusculoskeletalLocation } from './clinical-vocabulary.js';
 import { assessDetail, clarificationQuestions } from './clarification.js';
 
@@ -16,6 +17,14 @@ const jointOrBack =
 const pain = /\b(?:dor|dores|doendo|doi|dolorid\w*|inc[oô]modo|incomodo|desconforto)\b/;
 const explicitlyDefinedCare =
   /\b(?:diagnosticad[ao]|diagnostico confirmado|ja tenho diagnostico|fratura confirmada|entorse confirmada|encaminhamento medico)\b/;
+
+export function nonspecificBackPain(messages: string[]) {
+  const text = positiveEvidenceText(messages.join('\n'));
+  return needsMusculoskeletalIntake(messages) && /\b(?:costas|coluna|lombar)\b/.test(text) &&
+    !/\b(?:apos (?:uma )?queda|caiu|cai|pancada|trauma|acidente|fratura|escoliose|hernia de disco|lesao|treino|carregar peso|esforco|exercicio|corrida|ao movimentar)\b/.test(
+      text.replace(/\b(?:nao|nunca) (?:caiu|cai|sofreu queda|fez esforco)\b/g, ''),
+    );
+}
 
 export function needsMusculoskeletalIntake(messages: string[]): boolean {
   const text = normalize(messages.join(' '));
@@ -59,6 +68,11 @@ export function musculoskeletalIntakeTopics(
     (assessment.known.has('trigger') ||
       assessment.known.has('pattern') ||
       assessment.known.has('impact'));
-  if (enough) return [];
+  // Ask about recurrence/known conditions when a cause is unclear. A detailed,
+  // already explained event does not require a mandatory history checklist.
+  if (nonspecificBackPain(messages) && !assessment.known.has('prior_history') &&
+      !assessment.known.has('pattern') && !assessment.known.has('impact')) {
+    desired.push('prior_history');
+  } else if (enough) return [];
   return clarificationQuestions(assessment, desired, previous);
 }

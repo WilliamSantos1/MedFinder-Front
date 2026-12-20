@@ -4,7 +4,7 @@ import { api } from '../../lib/api';
 import { rememberRecommendation } from '../followup/storage';
 
 export type Message =
-  | { id: string; role: 'user'; text: string }
+  | { id: string; role: 'user'; text: string; newPatient?: boolean }
   | { id: string; role: 'assistant'; response: ChatResponse };
 
 export function useChat(timeoutMs = 60000) {
@@ -22,11 +22,19 @@ export function useChat(timeoutMs = 60000) {
     if (controller.current) return false;
     const current = new AbortController();
     controller.current = current;
-    const userMessage: Message = { id: crypto.randomUUID(), role: 'user', text: input.message };
-    const history = messages
-      .filter((item) => item.role === 'user')
-      .map((item) => item.text)
-      .slice(-12);
+    const userMessage: Message = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      text: input.message,
+      newPatient: options.newPatient,
+    };
+    // The visible log can show several patients. Only send the current one's
+    // messages. The server also checks patient changes and scopes the episode.
+    const turns = messages.filter((item) => item.role === 'user');
+    const start = turns.findLastIndex((item) => item.newPatient);
+    const history = options.newPatient
+      ? []
+      : turns.slice(Math.max(start, turns.length - 12, 0)).map((item) => item.text);
     setMessages((previous) => [...previous, userMessage]);
     setError('');
     setPending(true);

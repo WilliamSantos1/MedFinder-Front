@@ -126,6 +126,7 @@ const freshComplaintCue =
 // "começou ontem, não tenho outros sintomas"). It is not evidence
 // that the patient changed from the child to the caregiver.
 function caregiverClinicalAnswer(text: string) {
+  if (/^(?:eu )?nao (?:tenho|sinto|percebi|notei)(?: mais)?(?: nada| nenhum| nenhum deles| isso| febre)?[.! ]*$/.test(text)) return true;
   return /\b(?:nao\s+(?:tenho|sinto|percebi|notei)\s+(?:(?:mais|outros?|outras?)\s+)*(?:sintomas?|sinais?|queixas?)|sem\s+outros?\s+(?:sintomas?|sinais?))\b/.test(text) &&
     !/\b(?:agora\s+(?:sou eu|comigo)|eu\s+estou\s+com\s+(?:dor|febre)|estou\s+com\s+(?:dor|febre))\b/.test(text);
 }
@@ -251,8 +252,16 @@ function findRevisitedEpisode(
 export function careConversation(request: ChatRequest) {
   const current = normalize(request.message);
   const waitingForPatientAge = request.context?.care?.questions.includes('age_group') ?? false;
-  const episodes = segmentEpisodes(request.history, waitingForPatientAge);
-  const latest = episodes.at(-1);
+  const episodes = !request.context?.episode || revisitCue.test(current)
+    ? segmentEpisodes(request.history, waitingForPatientAge) : [];
+  // The server already scoped these messages when they were received. Re-segmenting
+  // them later would turn answers to follow-up questions into unrelated complaints.
+  const memory = request.context?.episode;
+  const latest = memory ? {
+    messages: memory.messages,
+    domains: specificDomains(normalize(memory.messages.join(' '))),
+    subject: memory.messages.map(patientSubject).find(Boolean) ?? null,
+  } : episodes.at(-1);
 
   const previousSubject = latest?.subject ?? mostRecentSubject(request.history);
   const currentSubject = explicitPatientSubject(request.message);
@@ -311,7 +320,7 @@ export function careConversation(request: ChatRequest) {
       ? findRevisitedEpisode(episodes, currentDomains, currentSubject ?? previousSubject)
       : null;
 
-  if (revisit && revisit !== latest) {
+  if (revisit && revisit !== episodes.at(-1) && !setsOverlap(currentDomains, latestDomains)) {
     return {
       history: revisit.messages,
       care: undefined,
@@ -349,27 +358,38 @@ export function assessDetail(messages: string[]) {
   )
     known.add('location');
 
+  // Recognising the word "coceira" is not evidence of where it occurs.
+  if (/\b(?:coceira|cocando|ardencia|inchaco|desconforto|formigamento|dormencia)\b/.test(text) &&
+      !bodyRegion(text.replace(/\b(?:coceira|cocando|ardencia|inchaco|desconforto|formigamento|dormencia)\b/g, ' ')) &&
+      !/\b(?:corpo (?:todo|inteiro)|generalizad[ao]|rosto|mao|dedo|dente|boca|gengiva|axila|couro cabeludo|peito|t[oó]rax|ao urinar|para urinar)\b/.test(text))
+    known.delete('location');
+
+  // A baby's age must not satisfy a question about symptom duration.
+  const timeline = messages.map((message) => normalize(message)
+    .replace(/\b(?:(?:ele |ela )?tem|tenho|filh[oa] de|bebe de|idade de)\s+(?:\d+|[a-z]+(?: e [a-z]+)?)\s+(?:dias?|semanas?|mes(?:es)?)\b(?! de (?:dor|sintomas?))/g, '')
+    .replace(/^(?:\d+|[a-z]+(?: e [a-z]+)?)\s+(?:dias?|semanas?|mes(?:es)?) de (?:idade|vida)\b/, '')
+  ).join(' ');
   if (
     /\b(hoje|ontem|anteontem|de repente|aos poucos|gradualmente|ha (?:um|uma|dois|duas|tres|\d+) anos?)\b/.test(
-      text,
+      timeline,
     ) ||
-    /\b(?:\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|alguns|algumas|poucos|poucas)\s+(?:minutos?|horas?|dias?|semanas?|meses)\b/.test(
-      text,
+    /\b(?:\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|alguns|algumas|poucos|poucas)\s+(?:minutos?|horas?|dias?|semanas?|mes(?:es)?)\b/.test(
+      timeline,
     ) ||
-    /\b(?:ha|faz|durante|por)\s+(?:varios?\s+|muitas?\s+|algumas?\s+)?(?:dias?|semanas?|meses|anos)\b/.test(text) ||
-    /\b(?:desde a semana passada|desde o mes passado|ha muito tempo|ha bastante tempo)\b/.test(text)
+    /\b(?:ha|faz|durante|por)\s+(?:varios?\s+|muitas?\s+|algumas?\s+)?(?:dias?|semanas?|meses|anos)\b/.test(timeline) ||
+    /\b(?:desde a semana passada|desde o mes passado|ha muito tempo|ha bastante tempo)\b/.test(timeline)
   )
     known.add('onset_duration');
 
   if (
-    /\b(pressao|pontadas?|pulsando|pulsacao|lateja\w*|queimacao|constante|intermitente|vai e volta|todos os dias|quase todo dia|quase todos os dias|fica da mesma forma|nao piora|sempre igual|um lado|lado direito|lado esquerdo|descamando|bolhas?|manchas?|catarro|tosse seca|coriza|nariz entupido|congestao nasal|espirros?)\b/.test(
+    /\b(pressao|pontadas?|pulsando|pulsacao|lateja\w*|queimacao|constante|intermitente|vai e volta|todos os dias|quase todo dia|quase todos os dias|fica da mesma forma|nao piora|sempre igual|um lado|lado direito|lado esquerdo|descamando|bolhas?|bolinhas?|papulas?|manchas?|catarro|tosse seca|coriza|nariz entupido|congestao nasal|espirros?)\b/.test(
       text,
     )
   )
     known.add('pattern');
 
   if (
-    /\b(febre|formigamento|dormencia|nausea|enjoo|vomito|sangramento|ardencia ao urinar|ardencia para urinar|dor ao urinar|dificuldade para urinar|sangue na urina|urina com sangue|jato urinario|sangue nas fezes|diarreia|corrimento vaginal|abaulamento|calombo|caroco|vermelhidao|vermelho|avermelhado|secrecao|coriza|espirros?|sem outros sintomas|sem mais sintomas|sem outro sintoma|sem outros sinais|sem mais sinais|somente essa dor|somente esta dor|apenas essa dor|apenas esta dor|so essa dor|so esta dor|so sinto essa dor|sinto apenas a dor|apenas uma dor|apenas a dor|somente a dor|so dor|sem dificuldade|sem inchaco|sem formigamento|sem dormencia|somente esse sintoma|somente este sintoma|somente esse|somente isso|so esse|so isso|nao somente esse|nao so esse|apenas esse sintoma|apenas este sintoma|apenas isso|sem nenhum outro|sem mais nenhum|nenhum outro|nenhuma outra|nao percebi nenhum|nao percebi nenhuma|nada mais|nao tenho nada disso|nenhum outro sintoma|nenhum outro sintomas|nao tenho outros sintomas|nao tem outros sintomas|nao apresenta outros sintomas|nao percebe outros sintomas|nao sinto mais nada|nao sente mais nada|nao tenho mais nada|nao tem mais nada|nada alem disso|nao percebi mais nada|nao sinto nada alem da dor)\b/.test(
+    /\b(febre|formigamento|dormencia|nausea|enjoo|vomito|sangramento|ardencia ao urinar|ardencia para urinar|dor ao urinar|dificuldade para urinar|sangue na urina|urina com sangue|jato urinario|sangue nas fezes|diarreia|corrimento vaginal|abaulamento|calombo|caroco|vermelhidao|vermelh[oa]s?|avermelhad[oa]s?|nao senti nenhum[ao]?|nao notei nenhum[ao]?|secrecao|coriza|espirros?|sem outros sintomas|sem mais sintomas|sem outro sintoma|sem outros sinais|sem mais sinais|somente essa dor|somente esta dor|apenas essa dor|apenas esta dor|so essa dor|so esta dor|so sinto essa dor|sinto apenas a dor|apenas uma dor|apenas a dor|somente a dor|so dor|sem dificuldade|sem inchaco|sem formigamento|sem dormencia|somente esse sintoma|somente este sintoma|somente esse|somente isso|so esse|so isso|nao somente esse|nao so esse|apenas esse sintoma|apenas este sintoma|apenas isso|sem nenhum outro|sem mais nenhum|nenhum outro|nenhuma outra|nao percebi nenhum|nao percebi nenhuma|nada mais|nao tenho nada disso|nenhum outro sintoma|nenhum outro sintomas|nao tenho outros sintomas|nao tem outros sintomas|nao apresenta outros sintomas|nao percebe outros sintomas|nao sinto mais nada|nao sente mais nada|nao tenho mais nada|nao tem mais nada|nada alem disso|nao percebi mais nada|nao sinto nada alem da dor)\b/.test(
       text,
     )
   )
@@ -382,11 +402,26 @@ export function assessDetail(messages: string[]) {
   )
     known.add('trigger');
 
+  if (/\b(?:ja (?:teve|tive|sentiu|senti|aconteceu|acontecia)|nunca (?:teve|tive|sentiu|senti|tinha|aconteceu)|nao (?:teve|tive|sentiu|senti) (?:isso|essa dor|nada parecido) antes|primeira vez|outras vezes|de novo|recorrente|historico|antecedente|problema (?:na|de) coluna|escoliose|hernia de disco|sem antecedentes|nada parecido)\b/.test(text))
+    known.add('prior_history');
+  if (/\b(?:\d{2,3}\s*(?:cm|centimetros)|[012][,.]\d{1,2}\s*(?:m|metros?)?|(?:mede|altura de)\s+\d{2,3})\b/.test(text))
+    known.add('height');
+  if (/\b(?:caiu|machucou|bateu|sem motivo|nao houve trauma|nao fez esforco)\b/.test(text))
+    known.add('trigger');
+
   if (/\b(atrapalha|impede|consigo trabalhar|consigo dormir|consigo andar|atividades|rotina)\b/.test(text))
     known.add('impact');
 
   const patient = patientProfile(messages);
   if (patient.ageYears !== null || patient.adultReported) known.add('age_group');
+
+  // The primary symptom by itself cannot also answer "anything else?".
+  if (/\b(?:dor|doi|doendo|inchaco|coceira)\b/.test(text) &&
+      /\b(?:manchas?|bolinhas?|papulas?|erupcao)\b/.test(text)) known.add('associated_symptoms');
+  const isolated = text.match(/\b(?:febre|enjoo|nausea|vomito|diarreia)\b/g);
+  if (isolated && new Set(isolated).size === 1 &&
+      !/\b(?:sem|nao|nenhum|nenhuma|apenas|somente|so|dor|dores|doendo|tontura|coceira|coriza|cansaco|tosse|fraqueza|indisposicao|mal[ -]estar|sangue|sangramento|calafrio|ardencia|secrecao|inchaco)\b/.test(text))
+    known.delete('associated_symptoms');
 
   const descriptive = ['pattern', 'associated_symptoms', 'trigger', 'impact'].some((topic) =>
     known.has(topic as ClarificationTopic),
@@ -436,10 +471,18 @@ function ageQuestion(text: string) {
 }
 
 export function questionText(topic: ClarificationTopic, text: string) {
+  const normalized = normalize(text);
+  const child = /\bfilho\b/.test(normalized) ? 'seu filho' :
+    /\bfilha\b/.test(normalized) ? 'sua filha' : null;
   const questions: Record<ClarificationTopic, string> = {
+    main_symptom: /\bcabeca\b/.test(normalized)
+      ? 'O que ' + (child ?? 'a pessoa') + ' sente na cabeça, nas palavras ' +
+        (child === 'seu filho' ? 'dele' : 'dela') + '?'
+      : child ? 'O que você percebeu de diferente ' + (child === 'seu filho' ? 'no seu filho?' : 'na sua filha?')
+        : 'Pode descrever o que está acontecendo com um pouco mais de detalhe?',
     location:
-      'Em qual parte do corpo você sente o desconforto? Indique o local mais exato que conseguir.',
-    onset_duration: 'Há quanto tempo isso começou? O início foi de repente ou aos poucos?',
+      'Em qual parte do corpo está o desconforto? Indique o local mais exato que conseguir.',
+    onset_duration: 'Há quanto tempo isso começou?',
     pattern:
       /\b(tontura|vertigem)\b/.test(normalize(text))
         ? 'Como é a tontura: sensação de que tudo está girando, desequilíbrio, sensação de desmaio ou outro tipo? Ela é constante ou acontece em crises?'
@@ -476,10 +519,14 @@ export function questionText(topic: ClarificationTopic, text: string) {
       /\b(?:pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano|suprapubica|pelve|pelvica|pelvico|virilha|inguinal|baixo ventre|perineo)\b/.test(normalize(text))
         ? 'A dor começou após exercício, esforço, pancada ou queda? Piora ao caminhar/movimentar ou apareceu sem causa clara?'
       : bodyRegion(text) === 'back' || bodyRegion(text) === 'limbs'
-        ? 'A dor surgiu após queda, pancada, exercício ou esforço? Ela piora com algum movimento ou apareceu sem causa clara?'
+        ? 'A dor surgiu após queda, pancada ou esforço, piora com algum movimento ou apareceu sem causa clara?'
         : 'Você percebe algo que inicia, piora ou melhora o desconforto?',
-    impact: 'Como o desconforto está afetando suas atividades e seu sono?',
+    impact: 'O desconforto atrapalha as atividades do dia a dia ou o sono?',
     age_group: ageQuestion(text),
+    prior_history: bodyRegion(text) === 'back'
+      ? 'Essa dor já aconteceu antes ou há algum problema de coluna conhecido?'
+      : 'Isso já aconteceu antes ou há algum problema de saúde relacionado?',
+    height: 'Se souber, qual é a altura atual em centímetros e como foi o crescimento nos últimos meses?',
   };
   return questions[topic];
 }
@@ -503,7 +550,9 @@ export function clarificationQuestions(
     .filter((topic) => {
       if (assessment.known.has(topic)) return false;
       if (!asked.has(topic)) return true;
-      return (previous?.round ?? 0) < 2 && Boolean(previous?.questions.includes(topic));
+      // The age question may have used the first round. Count attempts per topic.
+      return Boolean(previous?.questions.includes(topic)) &&
+        (previous?.interview?.filter((entry) => entry.topics.includes(topic)).length ?? 0) < 2;
     })
     .slice(0, 2);
 }
