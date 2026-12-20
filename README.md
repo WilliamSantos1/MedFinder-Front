@@ -8,13 +8,13 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/React-19-08799a?style=for-the-badge&amp;logo=react&amp;logoColor=white" alt="React 19">
-  <img src="https://img.shields.io/badge/TypeScript-6-305da8?style=for-the-badge&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 6">
-  <img src="https://img.shields.io/badge/Node.js-22.16%2B-2c7341?style=for-the-badge&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.16 ou superior">
+  <img src="https://img.shields.io/badge/React%2019-61DAFB?style=for-the-badge&amp;logo=react&amp;logoColor=081923" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript%206-3178C6?style=for-the-badge&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 6">
+  <img src="https://img.shields.io/badge/Node.js%2022.16%2B-388E3C?style=for-the-badge&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.16+">
   <br>
-  <img src="https://img.shields.io/badge/Fastify-5-20282b?style=for-the-badge&amp;logo=fastify&amp;logoColor=white" alt="Fastify 5">
-  <img src="https://img.shields.io/badge/PostgreSQL-pgvector-285880?style=for-the-badge&amp;logo=postgresql&amp;logoColor=white" alt="PostgreSQL e pgvector">
-  <img src="https://img.shields.io/badge/IA-Ollama-0c6051?style=for-the-badge&amp;logo=ollama&amp;logoColor=white" alt="IA local com Ollama">
+  <img src="https://img.shields.io/badge/Fastify%205-000000?style=for-the-badge&amp;logo=fastify&amp;logoColor=white" alt="Fastify 5">
+  <img src="https://img.shields.io/badge/PostgreSQL%20%2B%20pgvector-336791?style=for-the-badge&amp;logo=postgresql&amp;logoColor=white" alt="PostgreSQL + pgvector">
+  <img src="https://img.shields.io/badge/Ollama%20%C2%B7%20IA%20local-FFFFFF?style=for-the-badge&amp;logo=ollama&amp;logoColor=black" alt="Ollama · IA local">
 </p>
 
 <p>
@@ -563,38 +563,46 @@ Na verificação da versão documentada, **65 de 65 casos** da [base de regress�
   </tr>
   <tr>
     <td align="center" valign="middle">
-      <a href="https://github.com/WilliamSantos1"><img src="docs/readme/equipe/william.svg" width="90" alt="Foto de William"><br><strong>William</strong></a>
+      <a href="https://github.com/WilliamSantos1"><img src="docs/readme/equipe/william.svg" width="90" alt="Foto de William"></a>
     </td>
-    <td valign="middle">
-      <img src="docs/readme/equipe/william-area.svg" alt="Front-end e mapas"><br>
-      Desenvolveu a interface do chat e do catálogo, os filtros de busca e os cartões das clínicas. Integrou o mapa ao botão <strong>Como chegar</strong> para exibir a rota, a distância e o tempo estimado de viagem.
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="middle">
-      <a href="https://github.com/Setanta01"><img src="docs/readme/equipe/leo.svg" width="90" alt="Foto de Leo"><br><strong>Leo</strong></a>
-    </td>
-    <td valign="middle">
-      <img src="docs/readme/equipe/leo-area.svg" alt="Back-end e OpenRouter"><br>
-      Implementou no servidor os serviços de avaliação das respostas e das visitas às clínicas. Integrou a API do <strong>OpenRouter</strong> ao chat e tratou as respostas e falhas do provedor.
+    <td align="left" valign="middle">
+      <picture>
+        <source media="(max-width: 720px)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;weight=700&amp;size=18&amp;duration=1720&amp;pause=490&amp;color=9065DD&amp;vCenter=true&amp;multiline=true&amp;repeat=true&amp;width=288&amp;height=116&amp;lines=William+%7C+%F0%9F%92%BB+Front-end;Criou+o+chat+e+os+filtros;do+cat%C3%A1logo.+Integrou+o;mapa+e+as+rotas.">
+        <img src="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;weight=700&amp;size=18&amp;duration=3600&amp;pause=2300&amp;color=A78BFA&amp;vCenter=true&amp;multiline=false&amp;repeat=true&amp;width=680&amp;height=72&amp;lines=William+%7C+%F0%9F%92%BB+Criou+a+tela+do+chat+e+os+filtros+do+cat%C3%A1logo.;William+%7C+%F0%9F%93%8D+Integrou+o+mapa+e+as+rotas+at%C3%A9+as+cl%C3%ADnicas." width="100%" alt="William | 💻 Criou a tela do chat e os filtros do catálogo. 📍 Integrou o mapa e as rotas até as clínicas.">
+      </picture>
     </td>
   </tr>
   <tr>
     <td align="center" valign="middle">
-      <a href="https://github.com/vitincmf"><img src="docs/readme/equipe/victor.svg" width="90" alt="Foto de Victor"><br><strong>Victor</strong></a>
+      <a href="https://github.com/Setanta01"><img src="docs/readme/equipe/leo.svg" width="90" alt="Foto de Leo"></a>
     </td>
-    <td valign="middle">
-      <img src="docs/readme/equipe/victor-area.svg" alt="IA local com Qwen e Ollama"><br>
-      Configurou o <strong>Qwen 3</strong> para rodar localmente com o <strong>Ollama</strong>. Ajustou o envio do contexto da conversa ao modelo e testou as perguntas de esclarecimento e as sugestões de especialidade.
+    <td align="left" valign="middle">
+      <picture>
+        <source media="(max-width: 720px)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;weight=700&amp;size=18&amp;duration=1720&amp;pause=490&amp;color=9065DD&amp;vCenter=true&amp;multiline=true&amp;repeat=true&amp;width=288&amp;height=116&amp;lines=Leo+%7C+%E2%9A%99%EF%B8%8F+Back-end;Criou+a+API+de+avalia%C3%A7%C3%B5es;do+chat+e+das+visitas.;Integrou+o+OpenRouter.">
+        <img src="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;weight=700&amp;size=18&amp;duration=3600&amp;pause=2300&amp;color=A78BFA&amp;vCenter=true&amp;multiline=false&amp;repeat=true&amp;width=680&amp;height=72&amp;lines=Leo+%7C+%E2%9A%99%EF%B8%8F+Criou+a+API+de+avalia%C3%A7%C3%B5es+do+chat+e+das+visitas.;Leo+%7C+%F0%9F%94%8C+Integrou+o+back-end+%C3%A0+API+do+OpenRouter." width="100%" alt="Leo | ⚙️ Criou a API de avaliações do chat e das visitas. 🔌 Integrou o back-end à API do OpenRouter.">
+      </picture>
     </td>
   </tr>
   <tr>
     <td align="center" valign="middle">
-      <a href="https://github.com/o0-James-0o"><img src="docs/readme/equipe/james.svg" width="90" alt="Foto de James"><br><strong>James</strong></a>
+      <a href="https://github.com/vitincmf"><img src="docs/readme/equipe/victor.svg" width="90" alt="Foto de Victor"></a>
     </td>
-    <td valign="middle">
-      <img src="docs/readme/equipe/james-area.svg" alt="RAG e catálogo de clínicas"><br>
-      Estruturou a recuperação de documentos do catálogo com <strong>RAG</strong>. Implementou a indexação dos dados e a busca por texto e similaridade vetorial, limitada às clínicas selecionadas pelos filtros SQL.
+    <td align="left" valign="middle">
+      <picture>
+        <source media="(max-width: 720px)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;weight=700&amp;size=18&amp;duration=1720&amp;pause=490&amp;color=9065DD&amp;vCenter=true&amp;multiline=true&amp;repeat=true&amp;width=288&amp;height=116&amp;lines=Victor+%7C+%F0%9F%A4%96+IA+local;Configurou+o+Qwen+3+no;Ollama+e+ajustou+o+uso;do+hist%C3%B3rico+no+chat.">
+        <img src="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;weight=700&amp;size=18&amp;duration=3600&amp;pause=2300&amp;color=A78BFA&amp;vCenter=true&amp;multiline=false&amp;repeat=true&amp;width=680&amp;height=72&amp;lines=Victor+%7C+%F0%9F%A4%96+Configurou+o+Qwen+3+local+com+o+Ollama.;Victor+%7C+%F0%9F%92%AC+Ajustou+o+uso+do+hist%C3%B3rico+nas+respostas+da+IA." width="100%" alt="Victor | 🤖 Configurou o Qwen 3 local com o Ollama. 💬 Ajustou o uso do histórico nas respostas da IA.">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <a href="https://github.com/o0-James-0o"><img src="docs/readme/equipe/james.svg" width="90" alt="Foto de James"></a>
+    </td>
+    <td align="left" valign="middle">
+      <picture>
+        <source media="(max-width: 720px)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;weight=700&amp;size=18&amp;duration=1720&amp;pause=490&amp;color=9065DD&amp;vCenter=true&amp;multiline=true&amp;repeat=true&amp;width=288&amp;height=116&amp;lines=James+%7C+%F0%9F%94%8E+RAG;Indexou+o+cat%C3%A1logo+e+uniu;os+filtros+SQL+%C3%A0+busca;textual+e+vetorial.">
+        <img src="https://readme-typing-svg.demolab.com/?font=Fira+Code&amp;weight=700&amp;size=18&amp;duration=3600&amp;pause=2300&amp;color=A78BFA&amp;vCenter=true&amp;multiline=false&amp;repeat=true&amp;width=680&amp;height=72&amp;lines=James+%7C+%F0%9F%94%8E+Indexou+os+documentos+das+cl%C3%ADnicas+para+o+RAG.;James+%7C+%F0%9F%97%82%EF%B8%8F+Uniu+os+filtros+SQL+%C3%A0+busca+textual+e+vetorial." width="100%" alt="James | 🔎 Indexou os documentos das clínicas para o RAG. 🗂️ Uniu os filtros SQL à busca textual e vetorial.">
+      </picture>
     </td>
   </tr>
 </table>

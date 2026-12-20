@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="277" height="28" viewBox="0 0 277 28">
-<title>IA local com Qwen e Ollama</title>
-<defs><clipPath id="line"><rect width="277" height="28"><animate attributeName="width" values="0;10;20;31;41;52;62;73;83;94;104;115;125;136;146;156;167;177;188;198;209;219;230;240;251;261;272" calcMode="discrete" dur="1.6s" repeatCount="1"/></rect></clipPath></defs>
-<text x="0" y="20" textLength="272" lengthAdjust="spacingAndGlyphs" clip-path="url(#line)" font-size="17" font-family="monospace" font-weight="bold" fill="#16947d">IA local com Qwen e Ollama</text>
-</svg>

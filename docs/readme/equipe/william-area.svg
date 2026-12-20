@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="193" height="28" viewBox="0 0 193 28">
-<title>Front-end e mapas</title>
-<defs><clipPath id="line"><rect width="193" height="28"><animate attributeName="width" values="0;11;22;33;44;55;66;77;88;99;110;121;132;143;154;165;176;188" calcMode="discrete" dur="1.6s" repeatCount="1"/></rect></clipPath></defs>
-<text x="0" y="20" textLength="188" lengthAdjust="spacingAndGlyphs" clip-path="url(#line)" font-size="17" font-family="monospace" font-weight="bold" fill="#16947d">Front-end e mapas</text>
-</svg>
