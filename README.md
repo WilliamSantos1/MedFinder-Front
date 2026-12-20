@@ -40,10 +40,22 @@ O catálogo reúne **34 especialidades** em quatro cidades do Ceará. Quem já s
 
 <table width="100%">
   <tr align="center">
-    <td width="25%"><strong>🏥 50</strong><br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"><br>Unidades</td>
-    <td width="25%"><strong>🩺 34</strong><br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"><br>Áreas</td>
-    <td width="25%"><strong>📍 4</strong><br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"><br>Cidades</td>
-    <td width="25%"><strong>💳 35</strong><br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"><br>Planos</td>
+    <td width="25%" align="center" valign="middle">
+      <img src="docs/readme/indicadores/unidades.svg" alt="50" width="100%" height="84"><br>
+      Unidades
+    </td>
+    <td width="25%" align="center" valign="middle">
+      <img src="docs/readme/indicadores/areas.svg" alt="34" width="100%" height="84"><br>
+      Áreas
+    </td>
+    <td width="25%" align="center" valign="middle">
+      <img src="docs/readme/indicadores/cidades.svg" alt="4" width="100%" height="84"><br>
+      Cidades
+    </td>
+    <td width="25%" align="center" valign="middle">
+      <img src="docs/readme/indicadores/planos.svg" alt="35" width="100%" height="84"><br>
+      Planos
+    </td>
   </tr>
 </table>
 

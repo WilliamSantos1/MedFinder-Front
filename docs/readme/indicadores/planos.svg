@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" role="img" aria-label="35 planos">
+  <style>
+    .compact { display: none }
+    @media (max-width: 109px) {
+      .compact { display: inline }
+      .wide { display: none }
+    }
+  </style>
+  <defs>
+    <linearGradient id="fundo" x2="100%" y2="100%">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#eee7ff"/>
+    </linearGradient>
+    <g id="simbolo" fill="none" stroke="#513299" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="9" y="15" width="46" height="34" rx="5.5" fill="white"/>
+    <path d="M9 25v-4.5a5.5 5.5 0 0 1 5.5-5.5h35a5.5 5.5 0 0 1 5.5 5.5V25Z" fill="#b199ff"/>
+    <path d="M15 20h6" stroke="white" stroke-width="2.6"/>
+    <path d="M20 30h5v4h4v5h-4v4h-5v-4h-4v-5h4Z" fill="#8456da" stroke="none"/>
+    <path d="M35 34h13m-13 6h9" stroke-width="2.6"/>
+    </g>
+  </defs>
+  <g fill="#513299" text-anchor="middle" font-family="Inter, DejaVu Sans, sans-serif" font-weight="bold">
+    <svg viewBox="-69 -42 138 84" class="wide">
+      <rect x="-68" y="-32" width="136" height="64" rx="18" fill="url(#fundo)" stroke="#c1acf4" stroke-width="1.5"/>
+      <use href="#simbolo" transform="translate(-63 -28.8) scale(.9)"/>
+      <text x="28" y="12.5" font-size="35" letter-spacing="-1">35</text>
+    </svg>
+    <svg viewBox="-22.5 -42 45 84" class="compact">
+      <rect x="-22" y="-37" width="44" height="74" rx="12" fill="url(#fundo)" stroke="#c1acf4"/>
+      <use href="#simbolo" transform="translate(-21.12 -34) scale(.66)"/>
+      <text y="27" font-size="23">35</text>
+    </svg>
+  </g>
+</svg>
