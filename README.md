@@ -506,31 +506,6 @@ Aguarde a inicialização e acesse [**http://localhost:5173**](http://localhost:
 
 Na verificação da versão documentada, **65 de 65 casos** da [base de regressão](data/routing-regression-cases.json) passaram na auditoria de roteamento. Esse resultado mede o comportamento do software nos casos previstos. A validação clínica exige avaliação profissional independente.
 
-### 🎯 Roteiro rápido para a apresentação
-
-<table width="100%">
-  <tr align="center">
-    <th width="36%">Ação<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
-    <th width="64%">Resultado a observar<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
-  </tr>
-  <tr>
-    <td>Escreva “Meu filho está com coriza” e responda “12 anos”.</td>
-    <td>O chat usa a idade para contextualizar a sugestão.</td>
-  </tr>
-  <tr>
-    <td>Pergunte “Quantos anos tem o meu filho?”.</td>
-    <td>A resposta recupera a idade sem repetir a lista de clínicas.</td>
-  </tr>
-  <tr>
-    <td>Clique em <strong>Nova conversa</strong> e pergunte a idade novamente.</td>
-    <td>A informação da conversa anterior deixa de estar disponível.</td>
-  </tr>
-  <tr>
-    <td>Em <strong>Encontrar clínicas</strong>, selecione <strong>Fortaleza → Unimed → Oftalmologia</strong>.</td>
-    <td>Na base distribuída, o total passa de <strong>50</strong> para <strong>39</strong>, depois <strong>10</strong> e finalmente <strong>3</strong> unidades.</td>
-  </tr>
-</table>
-
 ---
 
 ## 📚 Documentação complementar
