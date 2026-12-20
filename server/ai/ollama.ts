@@ -17,8 +17,7 @@ import { ProviderError, vectorLiteral, type AIProvider } from './provider.js';
 
 type Failure = NonNullable<NonNullable<ChatResponse['processing']>['errorCode']>;
 
-// Only messages constructed here reach the browser. Ollama's raw error and the
-// failed prompt may include private user information.
+// O erro original pode conter o relato do usuário.
 export class OllamaError extends ProviderError {
   constructor(
     code: Failure,
@@ -210,10 +209,8 @@ export function createOllamaProvider(config: Config, transport: typeof fetch = f
         choices.length > 0;
       const required = input.requiredTopics ?? [];
       const presentation = input.presentation;
-      // Keep messages from unrelated patients out of greetings and explanations of the app.
       const urgency = z.enum(['uncertain', 'routine', 'prompt', 'emergency']);
       const reply = dialogueFormat.shape.reply;
-      // Leave room for a change of intent even when data collection is pending.
       const conversational = /[?]|^(?:qual|como|por que|me |o que|lembra|pra que|para que)/i.test(
         input.message,
       );
@@ -246,8 +243,7 @@ export function createOllamaProvider(config: Config, transport: typeof fetch = f
         ? JSON.stringify({ currentMessage: input.message })
         : careInput(input);
       const deadline = performance.now() + config.OLLAMA_TIMEOUT_MS;
-      // At most one retry, sharing the same generation timeout. Never retry a
-      // missing/remote model, an overloaded server or a memory/connection failure.
+      // A segunda tentativa usa o tempo restante da primeira.
       for (let attempt = 0; ; attempt++) {
         const remaining = deadline - performance.now();
         if (remaining <= 0) throw timedOut();

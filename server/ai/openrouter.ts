@@ -26,8 +26,7 @@ const embeddingResult = z.object({
   ),
 });
 
-// Keep bounds enforced by Zod on receipt. Some inference endpoints only
-// implement the core subset of strict JSON Schema.
+// Alguns provedores aceitam só parte do JSON Schema. O Zod valida os limites na resposta.
 const wireFormat: unknown = JSON.parse(
   JSON.stringify(zodResponseFormat(dialogueFormat, 'medfinder'), (name, value) =>
     ['$schema', 'minLength', 'maxLength', 'maxItems'].includes(name) ? undefined : value,
@@ -107,7 +106,7 @@ export function createOpenRouterProvider(
         throw failure(response.status);
       }
       const data: unknown = await response.json();
-      // Some upstream errors arrive inside an HTTP 200 envelope.
+      // O provedor pode retornar um erro dentro de uma resposta HTTP 200.
       if (data && typeof data === 'object' && 'error' in data && data.error) {
         const error = data.error;
         throw failure(typeof error === 'object' && 'code' in error ? Number(error.code) : 502);

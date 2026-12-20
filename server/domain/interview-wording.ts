@@ -4,8 +4,6 @@ import { containsCatalogClaim } from './safety.js';
 import { patientRelationship } from './patient.js';
 import { normalize } from './text.js';
 
-// Validate what is safe to display, never infer the patient's specialty here.
-// Keep the more detailed, reviewed warning-sign prompts when available.
 const expected: Record<ClarificationTopic, RegExp> = {
   main_symptom: /\b(?:o que|qual|quais|como|que mudanca|descrever|contar|que sintoma)\b/,
   age_group: /\b(idade|quantos anos|quantos meses)\b/,

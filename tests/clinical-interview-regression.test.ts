@@ -66,8 +66,6 @@ describe('Entrevista contextual e validação independente do modelo', () => {
         [initial],
         first.context,
       );
-      // Quando mecanismo + evolução já sustentam Ortopedia, um retorno
-      // impossível do Qwen não deve apagar a especialidade válida.
       expect(second.specialty?.id).toBe('ortopedia');
       expect(second.clinics.every((clinic) => clinic.specialties.includes('ortopedia'))).toBe(true);
       const candidates = generate.mock.calls[0][0].specialties!.map((area) => area.id);
@@ -180,8 +178,6 @@ describe('Entrevista contextual e validação independente do modelo', () => {
       history.push('sim');
     }
     expect(response).toMatchObject({ mode: 'safety', urgency: 'prompt', clinics: [] });
-    // The response must prioritize an in-person urgent assessment, not a
-    // particular sentence fragment or elective clinic recommendation.
     expect(response.answer).toContain('avaliação presencial');
     expect(response.answer).toContain('Não aguarde uma consulta eletiva');
     expect(generate).not.toHaveBeenCalled();

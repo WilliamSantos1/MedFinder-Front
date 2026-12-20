@@ -40,8 +40,6 @@ function allowedWebOrigins(config: Config) {
       'WEB_ORIGIN deve conter somente protocolo, endereço e porta, por exemplo http://localhost:5173.',
     );
 
-  // Browsers serialize Origin without a trailing slash. Keep protocol and port
-  // exact, accepting loopback aliases only in local development/test.
   const origins = new Set([configured.origin]);
   const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
   if (config.NODE_ENV !== 'production' && loopbackHosts.includes(configured.hostname)) {
@@ -174,7 +172,6 @@ export async function buildApp(
   app.post(
     '/api/chat',
     {
-      // Bounded episode + legacy history + interview can exceed 24 kB in UTF-8.
       bodyLimit: 256 * 1024,
       config: { rateLimit: { max: config.CHAT_RATE_LIMIT, timeWindow: '1 minute' } },
     },

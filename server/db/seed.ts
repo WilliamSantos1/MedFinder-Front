@@ -9,7 +9,6 @@ import { loadPublicCatalog } from '../services/public-catalog.js';
 
 export async function seedDevelopment(db: Database, provider?: AIProvider) {
   await loadPublicCatalog(db);
-  // Offline demo indexing only. Generative providers are prepared explicitly by the operator.
   if (provider?.mode === 'demo') {
     const documents = z
       .array(clinicDocumentSchema)

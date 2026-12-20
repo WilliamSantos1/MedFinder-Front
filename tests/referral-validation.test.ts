@@ -47,7 +47,6 @@ describe('Validação independente de especialidade por evidência do relato', (
     const message = 'Minha esposa de 40 anos está com nariz congestionado, febre leve e indisposição.';
     const patient = patientProfile([message]);
     const routing = routeComplaint([message], patient);
-    // Referral support matters; scoring confidence may change as the casebook grows.
     expect(routing.healthComplaint).toBe(true);
     expect(supportedReferralIds(routing, patient)).toEqual(expect.arrayContaining([
       'clinica-medica', 'otorrinolaringologia',
@@ -99,8 +98,6 @@ describe('Validação independente de especialidade por evidência do relato', (
   });
 });
 
-// Full backend integration: an existing specialty ID is NOT sufficient to
-// display its clinics when the language model ignored the current symptoms.
 describe('Conversa real: modelo errado não cria catálogo especializado incorreto', () => {
   let db: Database;
   let service: ChatService;

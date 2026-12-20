@@ -14,13 +14,14 @@
     "dev:web": "vite --host 127.0.0.1",
     "dev:api": "node --import tsx server/index.ts",
     "dev:api:watch": "node --watch --import tsx server/index.ts",
-    "build": "npm run typecheck && vite build && tsc -p tsconfig.server.json",
+    "build": "npm run typecheck && vite build && tsc -p config/tsconfig.server.json",
     "start": "node build/server/index.js",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "typecheck": "tsc -p config/tsconfig.app.json --noEmit && tsc -p config/tsconfig.server.json --noEmit && tsc -p config/tsconfig.node.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --config config/playwright.config.ts",
+    "test:scenarios": "node --test --test-concurrency=1 \"tests/scenarios/*.mjs\"",
     "check": "npm run lint && npm run build && npm test",
     "db:migrate": "node --import tsx scripts/manage.ts migrate",
     "db:seed": "node --import tsx scripts/manage.ts seed",
@@ -40,6 +41,11 @@
     "benchmark:routing": "node --import tsx scripts/benchmark-routing.ts",
     "benchmark:live": "node --import tsx scripts/benchmark-live.ts",
     "audit:routing": "node --import tsx scripts/audit-routing.ts"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "trailingComma": "all",
+    "printWidth": 100
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

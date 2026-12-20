@@ -1,8 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { readConfig } from '../server/config.js';
 
-// Explicit, local-only bootstrap. Download only missing models, never install
-// system software or send a message to a remote generation API.
 async function ensureModels() {
   if (process.env.DATABASE_URL || process.env.NODE_ENV === 'production')
     throw new Error('Use este comando apenas no computador de desenvolvimento.');

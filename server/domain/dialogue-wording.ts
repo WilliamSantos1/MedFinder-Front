@@ -7,9 +7,6 @@ import { patientRelationship, type PatientProfile } from './patient.js';
 import { reportedConcern } from './reported-concern.js';
 import { formatAge } from './episode-memory.js';
 
-// Only neutral language can be added to an acknowledgement. Any clinical
-// terms outside this vocabulary need evidence in the current case. This also
-// catches novel hallucinations without maintaining a list of diseases.
 const neutral = new Set(
   (
     'a o as os um uma uns umas para por pela pelo nas nos ao aos no na de da do das dos que e em com se eu ele ela voce voces me te lhe ' +
@@ -50,8 +47,6 @@ function cleanLine(draft?: string) {
   return line;
 }
 
-// Free prose is only an acknowledgement or an explanation of an already
-// validated referral. It has no authority over urgency, clinics or routing.
 export function reviewedReply(
   draft: string | undefined,
   evidence: string,
@@ -59,9 +54,6 @@ export function reviewedReply(
   specialty: Specialty | null,
   previous?: string,
 ) {
-  // Keep only a self-contained first sentence or referral clause. A small
-  // model often appends speculative explanations after a correct referral.
-  // The resulting fragment still goes through all validation below.
   let candidate = draft?.trim();
   if (specialty && candidate) {
     const prefix = candidate.split(
@@ -126,7 +118,6 @@ export function reviewedReply(
     !/\b(?:criancas?|menino|menina|bebe|adolescente)\b/.test(reported)
   )
     return null;
-  // Do not let a reflection turn a denied/resolved finding into a current one.
   const words = new Set(reported.split(/[^a-z0-9]+/));
   for (const word of rest.match(/[a-z]+/g) ?? []) {
     if (neutral.has(word)) continue;

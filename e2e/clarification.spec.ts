@@ -43,7 +43,7 @@ test('relato claro dispensa entrevista; Medicina de Família não aparece nos fi
   await page.goto('/');
   await page.getByRole('button', { name: 'Encontrar clínicas', exact: true }).click();
   const options = page.getByLabel('Especialidade', { exact: true }).locator('option');
-  await expect(options).toHaveCount(35); // Todas + 34 áreas com cobertura no catálogo público.
+  await expect(options).toHaveCount(35);
   await expect(page.locator('option[value="medicina-de-familia"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Assistente de saúde', exact: true }).click();
   await page

@@ -5,12 +5,6 @@ export interface SymptomFact { key: string; status: SymptomStatus }
 
 type Signal = { key: string; pattern: RegExp; mask: RegExp };
 
-/**
- * Explicit clinical facts rather than a sticky specialty ID. These are broad
- * navigation features, not diagnoses. The LLM still interprets unfamiliar
- * descriptions. Negated/resolved features are excluded ONLY from specialty
- * scoring; the safety assessment always sees the original transcript.
- */
 const signals: Signal[] = [
   { key: 'coriza', pattern: /\b(?:coriza|nariz escorrendo|nariz pingando|secrecao nasal)\b/, mask: /\b(?:coriza|nariz escorrendo|nariz pingando|secrecao nasal)\b/g },
   { key: 'congestao-nasal', pattern: /\b(?:nariz (?:entupido|congestionado)|congestao nasal|nariz trancado|obstrucao nasal)\b/, mask: /\b(?:nariz (?:entupido|congestionado)|congestao nasal|nariz trancado|obstrucao nasal)\b/g },
@@ -40,14 +34,12 @@ const onlyNow = /\b(?:agora|atualmente|nesse momento|neste momento|hoje)\s+(?:so
 function statusInClause(clause: string, match: RegExpMatchArray): SymptomStatus {
   const before = clause.slice(Math.max(0, match.index! - 40), match.index!);
   const after = clause.slice(match.index! + match[0].length, match.index! + match[0].length + 40);
-  // "a ardência nos olhos passou", "não sinto mais ardência"
   if (resolves.test(after) || /\b(?:passou|sumiu|acabou|cessou|desapareceu)\b(?:\s+\w+){0,2}\s*$/.test(before) || noLonger.test(before) || noLonger.test(after)) return 'resolved';
   if (/\b(?:nao tenho mais|nao sinto mais|sem mais)\b/.test(before)) return 'resolved';
   if (/\b(?:sem|nao tenho|nao tem|nao teve|nao sinto|nao sente|nao apresenta|nenhum|nenhuma)\s+(?:\w+\s+){0,3}$/.test(before)) return 'denied';
   return 'active';
 }
 
-/** Apply one patient utterance to facts from the SAME clinical episode. */
 export function updateSymptomLedger(previous: SymptomFact[], message: string): SymptomFact[] {
   const updated = new Map(previous.map(({key, status}) => [key, status]));
   const normalized = normalize(message);
@@ -63,8 +55,7 @@ export function updateSymptomLedger(previous: SymptomFact[], message: string): S
       if (status === 'active') mentioned.add(signal.key);
     }
   }
-  // Global "agora só coriza" means other previously recorded symptoms no longer
-  // belong to the CURRENT complaint. Never use this to clear deterministic safety.
+  // Em “agora só coriza”, os demais sintomas deixam de contar como ativos.
   if (onlyNow.test(normalized) && mentioned.size) {
     for (const [key, status] of updated) {
       if (status === 'active' && !mentioned.has(key)) updated.set(key, 'resolved');
@@ -77,7 +68,6 @@ export function symptomLedgerFromMessages(messages: string[]): SymptomFact[] {
   return messages.reduce((facts, message) => updateSymptomLedger(facts, message), [] as SymptomFact[]);
 }
 
-/** Mask no-longer-present features across previous turns for referral scoring. */
 export function currentReferralEvidence(messages: string[], facts: SymptomFact[]): string {
   let text = messages.map(normalize).join('\n');
   for (const fact of facts) {
@@ -91,8 +81,6 @@ export function currentReferralEvidence(messages: string[], facts: SymptomFact[]
       !/\b(?:ferida|descam\w*|lesoes|lesao|irritacao|vermelhidao|acne|espinhas?)\b/.test(text)) {
     text = text.replace(/\bpele\b/g, ' ');
   }
-  // Avoid a remaining bare "olhos" from an earlier, fully resolved irritation
-  // defeating the systemic/airway assessment. Do not erase an active ocular sign.
   const eyeKeys = ['irritacao-ocular', 'dor-ocular', 'vermelhidao-ocular', 'alteracao-visual'];
   if (facts.some((fact) => eyeKeys.includes(fact.key) && fact.status === 'resolved') &&
       !facts.some((fact) => eyeKeys.includes(fact.key) && fact.status === 'active')) {

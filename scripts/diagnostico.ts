@@ -2,7 +2,6 @@ import { totalmem, freemem } from 'node:os';
 import { readConfig } from '../server/config.js';
 import { createOllamaProvider, OllamaError } from '../server/ai/ollama.js';
 
-// No database, patient messages, cloud API keys, model downloads or .env writes.
 async function main() {
   const config = readConfig({ ...process.env, AI_PROVIDER: 'ollama' });
   const base = new URL(config.OLLAMA_BASE_URL).origin;

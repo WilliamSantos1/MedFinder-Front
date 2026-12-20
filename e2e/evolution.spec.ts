@@ -85,12 +85,10 @@ test('localização só após clique; relato → especialidade → clínicas pr�
     name: 'Conversa com o MedFinder',
   });
 
-  // Verifica se as clínicas foram apresentadas
   await expect(
     chat.getByRole('button', { name: 'Como chegar' }),
   ).toHaveCount(2);
 
-  // Verifica se a ordenação por proximidade continua funcionando
   await expect(
     chat.getByText(/Ordenado por proximidade/),
   ).toBeVisible();
@@ -503,7 +501,6 @@ test('clínicas reais com coordenadas verificadas recebem distância', async ({
     ),
   ).toHaveCount(0);
 
-  // Abre a rota da primeira clínica
   const routeButton = directory
     .getByRole('button', { name: 'Como chegar' })
     .first();
@@ -511,7 +508,6 @@ test('clínicas reais com coordenadas verificadas recebem distância', async ({
   await mockDrivingRoute(page);
   await routeButton.click();
 
-  // Verifica o modal e a informação de distância
   const routeDialog = page.getByRole('dialog');
 
   await expect(routeDialog).toBeVisible();

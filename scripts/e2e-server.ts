@@ -40,8 +40,7 @@ await new CatalogRepository(db, true).import(
     }),
   ),
 );
-// All simulated desktop and mobile clients use the same loopback IP.
-// Isolate their aggregate quota from the normal single-client setting.
+// Os testes de desktop e celular compartilham o mesmo IP.
 const app = await buildApp({ ...config, CHAT_RATE_LIMIT: 300 }, db, demoProvider);
 app.addHook('onClose', () => db.close());
 await app.listen({ port: config.PORT, host: config.HOST });

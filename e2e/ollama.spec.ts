@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('interface identifica IA local e envia relato sem solicitar chave ou consentimento OpenAI', async ({
   page,
 }) => {
-  // UI contract fixture: live local inference is validated separately in docs/VALIDACAO.md.
+  // O provedor é simulado. Para testar o modelo local, execute npm run test:conversa.
   await page.route('**/api/catalog', async (route) => {
     const response = await route.fetch();
     const catalog = await response.json();

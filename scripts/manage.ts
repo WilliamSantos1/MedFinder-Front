@@ -136,7 +136,7 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  // Schema/config messages are safe; SDK/network errors may embed sensitive data.
+  // Erros do provedor podem incluir dados da requisição.
   if (error instanceof z.ZodError)
     console.error('Arquivo inválido. Consulte os campos e limites em shared/contracts.ts.');
   else if (

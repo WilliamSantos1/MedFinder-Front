@@ -3,6 +3,5 @@ dist
 build
 .data
 package-lock.json
-public/Imagens
 playwright-report
 test-results

@@ -8,6 +8,7 @@
 4. `npm.cmd run benchmark:routing`: latência do roteador local sem banco/RAG/Ollama.
 5. `npm.cmd run benchmark:live`: com a API real já em execução, mede resposta end-to-end e confere rotas esperadas.
 6. `npm.cmd run setup:ollama`: migrações, catálogo, índice e verificação dos modelos locais.
+7. `npm.cmd run test:scenarios` após a compilação para conferir os fluxos de conversa e encaminhamento em `tests/scenarios/`.
 
 ## O que precisa ser coberto
 

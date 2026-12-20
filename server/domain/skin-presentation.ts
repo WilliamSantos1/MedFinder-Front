@@ -1,5 +1,3 @@
-// Use only normalized, affirmative evidence from the current patient. An
-// anatomical word or isolated swelling cannot establish a skin complaint.
 const lesion = /\b(?:manchas?|bolinhas?|papulas?|placas?|erupcao|brotoeja|lesoes|lesao)\b/;
 const externalSite =
   /\b(?:pescoco|nuca|bracos?|pernas?|tronco|rosto|costas|maos?|barriga|ombros?|joelhos?|cotovelos?|pe|pes|corpo)\b/;
@@ -40,8 +38,6 @@ export function skinFocus(text: string) {
 export const eruptionQuestion =
   'Há febre, dor nas manchas ou elas estão se espalhando rapidamente?';
 
-// A short negative only answers the question actually asked. A previous
-// "sem outros sintomas" must not clear new swelling described later.
 export function skinCheck(evidence: string, latest: string, previous: readonly string[] = []) {
   const noOtherSigns =
     /\b(?:sem (?:outros? (?:sintomas?|sinais)|mais sintomas)|nao (?:senti|tenho|sinto|percebi|notei) (?:nenhum|outro)|nenhum outro|nada alem disso)\b/;

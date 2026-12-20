@@ -68,7 +68,7 @@ export async function ingestDocument(
     return false;
   const chunks = chunkText(doc.content);
   const searchTexts = chunks.map((chunk) => `${doc.title}. ${chunk}`);
-  // Compute the entire new version before changing anything in the database.
+  // Falhas ao gerar vetores não devem invalidar o índice em uso.
   const embeddings = await provider.embed(searchTexts);
   if (embeddings.length !== chunks.length) throw new Error('Lote de embeddings incompleto.');
   const vectors = embeddings.map((embedding) =>

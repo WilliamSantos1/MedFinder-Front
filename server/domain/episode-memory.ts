@@ -8,8 +8,6 @@ import {
 } from './patient.js';
 import { normalize, redactIdentifiers } from './text.js';
 
-// Keep the initial complaint and the first interview even after many follow-ups.
-// The rest is a sliding window. No server cache, session identifier or disk storage.
 export function rememberEpisode(
   messages: string[],
   patient: PatientProfile,
@@ -25,8 +23,6 @@ export function rememberEpisode(
   };
 }
 
-// Quote reports as reports. Do not generate clinical facts or treat a recap
-// request as an answer to the last question.
 export function recallEpisode(message: string, episode?: Episode) {
   const text = normalize(message).replace(/[?!. ]+$/, '');
   const age = asksReportedAge(message);

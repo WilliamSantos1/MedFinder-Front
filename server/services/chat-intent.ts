@@ -54,24 +54,18 @@ export const catalogContext = (route: CatalogIntent, previous?: ChatContext): Ch
   },
 });
 
-// Resolve entities using the visible database; coverage is never inferred by the model.
 export async function routeCatalog(
   request: ChatRequest,
   catalog: CatalogRepository,
   resolver: SpecialtyResolver,
 ): Promise<CatalogIntent | null> {
   const text = normalize(request.message);
-  // This must happen before matching clinic words or "qual especialidade".
-  // "Qual especialidade devo procurar para essa dor?" is care navigation;
-  // the catalog must never invent arbitrary clinic cards for it.
   if (requestsClinicalSpecialty(text)) return null;
   const meta = await catalog.metadata();
   const plans = resolveInsurances(text, meta.insurances);
   const insurances = plans.matches;
   const previous = request.context;
-  // "próximo à virilha" is anatomical location, NOT a request for
-  // geographically nearby clinics. With an active care interview, these
-  // short answers must stay in the clinical conversation.
+  // “Próximo à virilha” descreve o local do sintoma.
   const nearest = hasProximityRequest(text) && !(
     healthSignals.test(text) &&
     !hasCatalogNoun(text) &&
@@ -81,9 +75,6 @@ export async function routeCatalog(
   const clearInsurance = clearsInsuranceFilter(text, plans.matches.length > 0);
   const compactPlan = plans.planOnly;
   const pendingPlan = Boolean(previous?.catalog?.awaitingInsurance && compactPlan);
-  // Keep the original displayed group distinct from the most recent filtered
-  // result, including when that result was empty. Do not let a second plan
-  // comparison silently shrink the user's original three choices.
   const latestIds = previous?.catalog?.selectionIds ?? (
     previous?.catalog?.scope === 'selection' && previous.catalog.clinicIds.length
       ? previous.catalog.clinicIds
@@ -108,13 +99,10 @@ export async function routeCatalog(
   const catalogAction =
     hasCatalogNoun(text) || informationRequest || nearest || explicitReference || entireCatalog;
 
-  // "não quero clínica, quero uma especialidade" and similar corrections
-  // are never permission to show the first three entries from an unfiltered catalog.
   if (/\b(?:nao quero|nao preciso|nenhuma|sem) clinicas?\b/.test(text) &&
       !insuranceQuery && !nearest && !entireCatalog && !explicitReference)
     return null;
 
-  // A symptom plus a plan is still care navigation: resolve the specialty before filtering clinics.
   if (
     healthSignals.test(text) &&
     !hasCatalogNoun(text) &&
@@ -123,9 +111,6 @@ export async function routeCatalog(
     !entireCatalog
   )
     return null;
-  // An answer to an active clinical interview such as "na pelve, próximo à virilha"
-  // is about ANATOMY, not the proximity of a clinic. A proximity term alone
-  // must never interrupt an interview or trigger a catalog search.
   if (
     previous?.care &&
     !hasCatalogNoun(text) &&
@@ -141,14 +126,10 @@ export async function routeCatalog(
     resolver.mentions(text),
     resolver.mentions(text, false),
   ]);
-  // "Meu filho tem dor, qual clínica procurar?" needs care navigation first.
-  // A request naming a specialty, a clinic or an existing selection stays a search.
   if (healthSignals.test(text) && hasCatalogNoun(text) &&
       !specialties.length && !inactive.length && !explicitReference && !entireCatalog &&
       !informationRequest && !(await catalog.mentionedClinics(text)).length) return null;
   const cities = meta.cities.filter((name) => hasTerm(text, name));
-  // Remove insurance entities before clinic matching. A shared brand is not a named clinic.
-  // Explicit "Clínica X" remains available for matching the unit itself.
   let clinicText = text;
   for (const plan of insurances) {
     const short = normalize(plan)
@@ -179,8 +160,6 @@ export async function routeCatalog(
     compactPlan && previous?.catalog
       ? previous.catalog.scope === 'selection'
       : compactPlan && Boolean(previous?.clinicIds.length);
-  // Clearing an insurance filter must NOT widen the set of clinics when the
-  // user explicitly says "dessas clínicas". Reset the plan, not the scope.
   const referring =
     !entireCatalog &&
     (explicitReference ||
@@ -246,7 +225,7 @@ export async function routeCatalog(
       'Qual é o nome do convênio? Não identifiquei um plano cadastrado nessa mensagem. Informe o nome ou selecione uma opção no filtro para consultar os dados publicados.';
     awaitingInsurance = true;
   }
-  // A negative list cannot be derived from a missing registration of coverage.
+  // A ausência de um convênio no cadastro não comprova que ele é recusado.
   if (
     /\b(?:nao (?:aceit\w*|atend\w*|cobr\w*)|sem cobertura|nao (?:e|sao) credenciad\w*)\b/.test(text)
   ) {
@@ -281,8 +260,6 @@ export async function routeCatalog(
     city,
     insurance,
     clinicIds,
-    // When the user asks about just the second clinic, the query is restricted
-    // but the wider visible group remains available for later comparisons.
     selectionIds: referring ? latestIds : (clinicIds ?? undefined),
     scope: clinicIds !== undefined ? 'selection' : 'all',
     nearest,

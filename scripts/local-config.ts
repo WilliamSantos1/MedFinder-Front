@@ -15,7 +15,7 @@ export async function prepareOllamaConfig(directory: string) {
       'Configuração de servidor existente. Configure Ollama manualmente seguindo docs/OLLAMA.md.',
     );
   if (env.AI_PROVIDER === 'ollama') return { created: false, backup: null };
-  const template = await readFile(join(directory, '.env.ollama.example'), 'utf8');
+  const template = 'AI_PROVIDER=ollama\nAUTO_SEED=false\nAI_MAX_CONCURRENCY=1\n';
   const backup = current === null ? null : `.env.backup-${Date.now()}`;
   if (backup) await copyFile(path, join(directory, backup), constants.COPYFILE_EXCL);
   await writeFile(path, template, { mode: 0o600 });

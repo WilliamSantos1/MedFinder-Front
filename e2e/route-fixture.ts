@@ -1,7 +1,5 @@
 import type { Page } from '@playwright/test';
 
-// A public routing service and map tiles should not receive locations from tests.
-// Exercise the real modal using the coordinates sent by the browser.
 export async function mockDrivingRoute(page: Page) {
   await page.route('https://*.tile.openstreetmap.org/**', (route) => route.abort());
   await page.route('https://router.project-osrm.org/route/v1/driving/**', async (route) => {

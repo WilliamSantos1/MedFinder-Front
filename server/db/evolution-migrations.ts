@@ -1,4 +1,4 @@
-// Immutable migration snapshots, not a runtime list of allowed specialties.
+// As migrações antigas precisam continuar reproduzíveis em bancos novos.
 export const evolutionMigrations = [
   {
     version: 5,
@@ -70,7 +70,6 @@ export const evolutionMigrations = [
       );
       CREATE INDEX clinic_chunks_document_idx ON clinic_chunks(document_id);
       CREATE INDEX clinic_chunks_search_idx ON clinic_chunks USING gin(search_vector);
-      -- Preserve operator data for audit, explicitly retire medical RAG from runtime.
       ALTER TABLE documents RENAME TO legacy_medical_documents;
       ALTER TABLE chunks RENAME TO legacy_medical_chunks;
     `,
@@ -98,7 +97,6 @@ export const evolutionMigrations = [
   {
     version: 8,
     sql: `
-      -- Append explicit, unambiguous popular names; preserve operator aliases and activation.
       WITH additions(id,terms) AS (VALUES
         ('oftalmologia',ARRAY['oculista','oftalmo']),
         ('dermatologia',ARRAY['dermato']), ('neurologia',ARRAY['neuro']),
@@ -119,15 +117,12 @@ export const evolutionMigrations = [
   {
     version: 9,
     sql: `
-      -- Product scope: retain history/relations, but exclude this area from active navigation.
       UPDATE specialties SET active=false,updated_at=now() WHERE id='medicina-de-familia';
     `,
   },
   {
     version: 10,
     sql: `
-      -- Enable the existing canonical reference for age-aware navigation.
-      -- Preserve a previously configured operator record, including its activity state.
       INSERT INTO specialties(id,name,normalized_name,aliases)
       SELECT id,name,normalized_name,aliases FROM specialty_reference WHERE id='pediatria'
       ON CONFLICT(id) DO NOTHING;
@@ -136,7 +131,6 @@ export const evolutionMigrations = [
   {
     version: 11,
     sql: `
-      -- O comprovante passa a lembrar quais clínicas foram indicadas naquela resposta.
       ALTER TABLE response_receipts ADD COLUMN clinic_ids text[] NOT NULL DEFAULT '{}';
       CREATE TABLE clinic_visit_feedback (
         response_id uuid NOT NULL,
@@ -152,7 +146,6 @@ export const evolutionMigrations = [
   {
     version: 12,
     sql: `
-      -- Expand the active navigation taxonomy using specialties published by verified local clinics.
       INSERT INTO specialty_reference(id,name,normalized_name,aliases) VALUES
         ('alergologia-imunologia','Alergologia e Imunologia','alergologia e imunologia',ARRAY['alergologia','alergista','imunologia','imunologista','alergologista']),
         ('psiquiatria','Psiquiatria','psiquiatria',ARRAY['psiquiatra']),
@@ -178,8 +171,7 @@ export const evolutionMigrations = [
   {
     version: 13,
     sql: `
-      -- CFM/CME 2026 reference taxonomy (Resolução CFM 2.472/2026).
-      -- Keep Psicologia as a separate MedFinder care area; preserve operator activation states.
+      -- Resolução CFM 2.472/2026.
       INSERT INTO specialty_reference(id,name,normalized_name,aliases) VALUES
         ('acupuntura','Acupuntura','acupuntura',ARRAY['acupunturista']),
         ('alergologia-imunologia','Alergia e Imunologia','alergia e imunologia',ARRAY['alergologia','alergista','imunologia','imunologista','alergologista']),
@@ -239,13 +231,9 @@ export const evolutionMigrations = [
       ON CONFLICT(id) DO UPDATE SET name=excluded.name,normalized_name=excluded.normalized_name,
         aliases=excluded.aliases;
 
-      -- Align labels/aliases without changing an operator's active/inactive decision.
       UPDATE specialties s SET name=r.name,normalized_name=r.normalized_name,aliases=r.aliases,updated_at=now()
         FROM specialty_reference r WHERE s.id=r.id;
 
-      -- Make all missing CFM specialties resolvable for direct navigation. The product's prior
-      -- decision keeps Medicina de Família e Comunidade inactive, and existing operator rows keep
-      -- their current activation state.
       INSERT INTO specialties(id,name,normalized_name,aliases,active)
       SELECT id,name,normalized_name,aliases,true FROM specialty_reference
       WHERE id<>'medicina-de-familia' AND id<>'psicologia'

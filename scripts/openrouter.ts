@@ -14,8 +14,7 @@ import { setupConnected } from '../server/services/setup.js';
 async function readSecret() {
   if (!process.stdin.isTTY) return '';
   process.stdout.write('Cole a chave do OpenRouter e pressione Enter. A digitação ficará oculta. ');
-  // Render no input, including pastes. Do not put the secret on the command
-  // line, in shell history or in a generated environment file.
+  // A chave não deve aparecer no terminal nem nos argumentos do processo.
   const muted = new Writable({
     write(_chunk, _encoding, next) {
       next();
@@ -58,7 +57,6 @@ async function main() {
     return;
   }
 
-  // Local launcher. Keep the Ollama database and the project's .env untouched.
   const env = {
     NODE_ENV: 'development',
     AI_PROVIDER: 'openrouter',

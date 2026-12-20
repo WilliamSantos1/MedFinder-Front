@@ -2,8 +2,6 @@ import { visibleSkinChanges, skinFocus } from './skin-presentation.js';
 import { positiveEvidenceText } from './negated-evidence.js';
 import { normalize } from './text.js';
 
-// Optional wording anchors, never a routing or diagnostic signal. Only use a
-// literal phrase from the active evidence. A body region on its own is not pain.
 const phrases = [
   'a dor de cabeça',
   'a dor na cabeça',
@@ -63,8 +61,6 @@ export function reportedConcern(activeEvidence: string): string | undefined {
   )
     return;
   if (visibleSkinChanges(report)) return skinFocus(report);
-  // Equivalent word order, with an explicit present-tense symptom.
-  // The anatomical noun by itself is insufficient.
   const pain = report.match(
     /\b(joelho|ombro|pescoco|quadril|tornozelo|braco|pe|ouvido|olho) (?:doi|esta doendo)\b/,
   );

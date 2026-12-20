@@ -153,8 +153,6 @@ describe('Contexto clínico controlado pelo backend', () => {
       'Tenho coceira na pele desde ontem, com manchas vermelhas.',
     );
 
-    // A entrevista pode precisar investigar sintomas
-    // associados antes de sugerir uma especialidade.
     expect(result).toMatchObject({
       status: 'needs_information',
       specialty: null,
@@ -267,8 +265,6 @@ describe('Idade de quem apresenta o sintoma', () => {
         'Minha filha adulta está com coceira na pele e manchas desde ontem.',
       );
 
-      // Não forçar Dermatologia antes de esclarecer
-      // possíveis sintomas associados.
       expect(result).toMatchObject({
         status: 'needs_information',
         specialty: null,

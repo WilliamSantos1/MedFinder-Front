@@ -122,9 +122,6 @@ const revisitCue =
 const freshComplaintCue =
   /^(?:bom dia[, ]*|boa tarde[, ]*|boa noite[, ]*)?(?:(?:eu\s+)?(?:estou|tenho|sinto|comecei|apareceu)|(?:meu|minha|nosso|nossa)\b|(?:dor|coceira|ardencia|refluxo|azia|tontura|vertigem|tosse|febre|nausea|enjoo|diarreia|ansiedade|insonia)\b)/;
 
-// A caregiver may answer an interview question in first person (e.g. 
-// "começou ontem, não tenho outros sintomas"). It is not evidence
-// that the patient changed from the child to the caregiver.
 function caregiverClinicalAnswer(text: string) {
   if (/^(?:eu )?nao (?:tenho|sinto|percebi|notei)(?: mais)?(?: nada| nenhum| nenhum deles| isso| febre)?[.! ]*$/.test(text)) return true;
   return /\b(?:nao\s+(?:tenho|sinto|percebi|notei)\s+(?:(?:mais|outros?|outras?)\s+)*(?:sintomas?|sinais?|queixas?)|sem\s+outros?\s+(?:sintomas?|sinais?))\b/.test(text) &&
@@ -144,10 +141,6 @@ function mergeDomains(target: Set<ClinicalDomain>, source: Set<ClinicalDomain>) 
   for (const domain of source) target.add(domain);
 }
 
-/**
- * Split only the user-message history into clinical foci. Nothing is deleted from the real chat:
- * this segmentation merely decides which previous messages are relevant to the current routing.
- */
 function segmentEpisodes(
   history: string[],
   waitingForPatientAge = false,
@@ -185,9 +178,6 @@ function segmentEpisodes(
         Boolean(explicitSubject && previous.subject && explicitSubject !== previous.subject &&
           !(explicitSubject === 'self' && caregiverClinicalAnswer(text) && previous.subject !== 'self')));
 
-    // A neurological/urinary warning sign may arrive after a previously
-    // discussed back-pain complaint. Do not split the episode before safety
-    // combines these clinically relevant messages.
     const backWarningFollowup =
       /\b(?:formigamento|dormencia|fraqueza|nao consigo urinar|nao consegue urinar|perdi o controle da urina|perda de sensibilidade)\b/.test(text) &&
       previous.messages.some((entry) => /\b(?:dor nas costas|dor lombar)\b/.test(normalize(entry)));
@@ -240,22 +230,11 @@ function findRevisitedEpisode(
   );
 }
 
-/**
- * Select the clinical focus for this turn without erasing the real conversation history.
- *
- * - Related follow-ups keep the latest episode.
- * - A different person opens a new focus.
- * - A fresh, unrelated symptom from the same person opens a new focus, so the previous specialty
- *   cannot dominate the new complaint.
- * - A retrospective phrase such as "aquela dor no joelho" can recover an older matching focus.
- */
 export function careConversation(request: ChatRequest) {
   const current = normalize(request.message);
   const waitingForPatientAge = request.context?.care?.questions.includes('age_group') ?? false;
   const episodes = !request.context?.episode || revisitCue.test(current)
     ? segmentEpisodes(request.history, waitingForPatientAge) : [];
-  // The server already scoped these messages when they were received. Re-segmenting
-  // them later would turn answers to follow-up questions into unrelated complaints.
   const memory = request.context?.episode;
   const latest = memory ? {
     messages: memory.messages,
@@ -343,7 +322,6 @@ export function careConversation(request: ChatRequest) {
   };
 }
 
-/** Detect clearly generic complaints. These signals are not a mandatory intake checklist. */
 export function assessDetail(messages: string[]) {
   const text = normalize(messages.join('\n'));
   const known = new Set<ClarificationTopic>();
@@ -358,13 +336,12 @@ export function assessDetail(messages: string[]) {
   )
     known.add('location');
 
-  // Recognising the word "coceira" is not evidence of where it occurs.
   if (/\b(?:coceira|cocando|ardencia|inchaco|desconforto|formigamento|dormencia)\b/.test(text) &&
       !bodyRegion(text.replace(/\b(?:coceira|cocando|ardencia|inchaco|desconforto|formigamento|dormencia)\b/g, ' ')) &&
       !/\b(?:corpo (?:todo|inteiro)|generalizad[ao]|rosto|mao|dedo|dente|boca|gengiva|axila|couro cabeludo|peito|t[oó]rax|ao urinar|para urinar)\b/.test(text))
     known.delete('location');
 
-  // A baby's age must not satisfy a question about symptom duration.
+  // A idade do bebê e a duração do sintoma podem ter a mesma unidade.
   const timeline = messages.map((message) => normalize(message)
     .replace(/\b(?:(?:ele |ela )?tem|tenho|filh[oa] de|bebe de|idade de)\s+(?:\d+|[a-z]+(?: e [a-z]+)?)\s+(?:dias?|semanas?|mes(?:es)?)\b(?! de (?:dor|sintomas?))/g, '')
     .replace(/^(?:\d+|[a-z]+(?: e [a-z]+)?)\s+(?:dias?|semanas?|mes(?:es)?) de (?:idade|vida)\b/, '')
@@ -415,7 +392,6 @@ export function assessDetail(messages: string[]) {
   const patient = patientProfile(messages);
   if (patient.ageYears !== null || patient.adultReported) known.add('age_group');
 
-  // The primary symptom by itself cannot also answer "anything else?".
   if (/\b(?:dor|doi|doendo|inchaco|coceira)\b/.test(text) &&
       /\b(?:manchas?|bolinhas?|papulas?|erupcao)\b/.test(text)) known.add('associated_symptoms');
   const isolated = text.match(/\b(?:febre|enjoo|nausea|vomito|diarreia)\b/g);
@@ -531,10 +507,6 @@ export function questionText(topic: ClarificationTopic, text: string) {
   return questions[topic];
 }
 
-/**
- * Pick at most two useful questions. A previously asked but unanswered question may be retried once;
- * after that the pipeline proceeds to semantic routing/fallback instead of looping forever.
- */
 export function clarificationQuestions(
   assessment: ReturnType<typeof assessDetail>,
   requested: ClarificationTopic[],
@@ -550,7 +522,6 @@ export function clarificationQuestions(
     .filter((topic) => {
       if (assessment.known.has(topic)) return false;
       if (!asked.has(topic)) return true;
-      // The age question may have used the first round. Count attempts per topic.
       return Boolean(previous?.questions.includes(topic)) &&
         (previous?.interview?.filter((entry) => entry.topics.includes(topic)).length ?? 0) < 2;
     })

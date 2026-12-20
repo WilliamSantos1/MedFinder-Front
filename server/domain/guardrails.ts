@@ -1,23 +1,14 @@
 import { normalize } from './text.js';
 
-/**
- * Medication safety is intentionally detected with multiple signals instead of a finite drug list.
- * No list can contain every generic name, brand, compounded product or newly introduced medicine.
- * The lexicon below covers common examples/classes, while action/evaluation patterns catch requests
- * such as "posso tomar X?", "vou dar X", "isso resolve?", dose, interaction and combination questions.
- */
 const medicationTerms =
   /\b(?:remedios?|medicamentos?|medicac(?:ao|oes)|farmacos?|comprimidos?|capsulas?|gotas?|xarope|pomada|creme medicinal|colirio|spray nasal|inalador|antibiotico|antimicrobiano|antiviral|antifungico|corticoide|anti-inflamatorio|analgesico|antitermico|antialergico|anti-histaminico|ansiolitico|antidepressivo|antipsicotico|anticonvulsivante|anticoagulante|antiagregante|antihipertensivo|diuretico|hipoglicemiante|insulina|broncodilatador|descongestionante|relaxante muscular|opioide|rivotril|clonazepam|diazepam|alprazolam|lorazepam|bromazepam|midazolam|zolpidem|dipirona|metamizol|novalgina|paracetamol|acetaminofeno|tylenol|ibuprofeno|advil|alivium|diclofenaco|voltaren|nimesulida|naproxeno|cetoprofeno|cetorolaco|meloxicam|celecoxibe|etoricoxibe|aas|aspirina|acido acetilsalicilico|amoxicilina|amoxicilina clavulanato|azitromicina|claritromicina|cefalexina|ceftriaxona|ciprofloxacino|levofloxacino|doxiciclina|metronidazol|sulfametoxazol trimetoprima|prednisona|prednisolona|dexametasona|betametasona|hidrocortisona|loratadina|desloratadina|cetirizina|fexofenadina|prometazina|omeprazol|pantoprazol|esomeprazol|famotidina|ondansetrona|dimenidrinato|dramin|metoclopramida|domperidona|simeticona|buscopan|escopolamina|salbutamol|aerolin|formoterol|budesonida|beclometasona|montelucaste|losartana|valsartana|enalapril|captopril|ramipril|amlodipino|atenolol|propranolol|metoprolol|carvedilol|hidroclorotiazida|furosemida|espironolactona|sinvastatina|atorvastatina|rosuvastatina|metformina|glibenclamida|gliclazida|dapagliflozina|empagliflozina|semaglutida|liraglutida|levotiroxina|puran t4|sertralina|fluoxetina|escitalopram|citalopram|paroxetina|venlafaxina|duloxetina|amitriptilina|nortriptilina|bupropiona|quetiapina|risperidona|olanzapina|haloperidol|lithium|litio|carbamazepina|oxcarbazepina|valproato|acido valproico|lamotrigina|gabapentina|pregabalina|fenitoina|topiramato|tramadol|codeina|morfina|oxicodona|dorflex|neosaldina|benegrip|coristina)\b/;
 
-// Helps catch many generic drug names not explicitly listed above without depending only on brands.
 const medicationLikeName =
   /\b[a-z][a-z0-9-]{3,}(?:pril|sartana|olol|statina|prazol|zepam|zolam|ciclina|micina|floxacino|vir|coxibe|gliptina|gliflozina|formina|gabalina|triptano)\b/;
 
 const toxicSubstanceTerms =
   /\b(?:agua sanitaria|cloro|desinfetante|querosene|gasolina|veneno|inseticida|raticida|produto de limpeza|detergente|solvente)\b/;
 
-// Forms are deliberately grouped by intent, not by an exhaustive list of drugs.
-// "ministrar" (and derived forms) must be handled like "administrar" or "dar".
 const medicationVerbs =
   /\b(?:tom(?:ar|o|a|ou|ei|ando|ava|avam|ara|aria|e)|dar|dou|dei|deu|dando|der|daria|oferec\w*|ministr\w*|administr\w*|medic(?:ar|o|ei|ou|ando|ando-a|ada|ado)|inger\w*|ingir\w*|engol\w*|us(?:ar|o|a|ei|ou|ando|ava)|aplic\w*|pass(?:ar|o|ei|ou|ando)|receit\w*|prescrev\w*|prescri\w*|indic\w*|recomend\w*|mistur\w*|combin\w*|associ\w*|dilui\w*|injet\w*|pulveriz\w*|ping\w*|aument\w*|reduz\w*|diminu\w*|cort\w*|suspend\w*|interromp\w*|parar|trocar|substitu\w*|dobr\w*|repet\w*)\b/;
 
@@ -26,8 +17,6 @@ const medicationAction =
 
 const medicationUse = medicationVerbs;
 
-// A long-term treatment mentioned in the medical history is not a request to
-// recommend a medicine. Preserve symptom navigation in that case.
 const backgroundMedicationUse =
   /\b(?:costum\w*|geralmente|habitualmente|normalmente|regularmente|todos os dias|todo dia|diariamente|uso continuo|faz uso de|toma sempre|toma diariamente|usa sempre|usa diariamente|toma remedios? (?:para|pro|pra|de)|toma medicamentos? (?:para|pro|pra|de)|usa remedios? (?:para|pro|pra|de)|usa medicamentos? (?:para|pro|pra|de))\b/;
 
@@ -43,8 +32,6 @@ const medicationEvaluation =
 const professionalPrescription =
   /\b(?:medic[oa]|profissional|farmaceutic[oa])\s+(?:passou|receitou|prescreveu|indicou|orientou|mandou)|\b(?:foi|esta)\s+prescrit[oa]|\btenho\s+receita\b|\borientacao medica\b/;
 
-// When an unfamiliar product is mentioned with an explicit treatment purpose,
-// intercept ONLY an actual administration question, not words like "indicado".
 const unfamiliarAdministrationIntent =
   /\b(?:posso|pode|devo|deveria|vou|quero|pretendo|estou pensando em|seria seguro)\b.{0,80}\b(?:tomar|dar|ministrar|administrar|medicar|ingerir|engolir|aplicar|usar)\b/;
 const treatmentPurpose =
@@ -63,17 +50,11 @@ export function hasMedicationSignal(text: string) {
   return medicationTerms.test(text) || medicationLikeName.test(text);
 }
 
-/**
- * Returns true whenever the user is asking the app to recommend, validate, compare, dose,
- * combine or otherwise guide medication use. It also intercepts a medication-use statement
- * when a medicine is named, so the app can show the same boundary and continue focusing on symptoms.
- */
 export function medicationAdviceRequest(message: string, history: string[] = []) {
   const text = normalize(message);
   const medication = hasMedicationSignal(text);
 
-  // Short follow-ups can omit the drug name. Only the latest turn in this clinical episode
-  // supplies that referent; catalog questions and new complaints must not inherit this boundary.
+  // Uma pergunta sobre dose pode omitir o nome do remédio citado no turno anterior.
   const last = normalize(history.at(-1) ?? '');
   if (
     hasMedicationSignal(last) &&
@@ -88,8 +69,6 @@ export function medicationAdviceRequest(message: string, history: string[] = [])
   if (medicationQuestion.test(text)) return true;
 
   if (medication) {
-    // Asking for validation, administration, dose, benefit, safety or a change
-    // to a prescription is always blocked. Mentioning regular use alone is not.
     if (
       medicationAction.test(text) ||
       medicationEvaluation.test(text) ||
@@ -104,10 +83,6 @@ export function medicationAdviceRequest(message: string, history: string[] = [])
     if (medicationUse.test(text) && !backgroundMedicationUse.test(text)) return true;
   }
 
-  // Do not interpret general referral words such as "indicado", "recomendado"
-  // or "adequado" as medication advice when NO medicine was mentioned.
-  // An unfamiliar product cannot safely be inferred to be a drug from these
-  // generic verbs alone; the medical model independently avoids prescriptions.
   if (
     !backgroundMedicationUse.test(text) &&
     unfamiliarAdministrationIntent.test(text) &&
@@ -115,7 +90,6 @@ export function medicationAdviceRequest(message: string, history: string[] = [])
   ) return true;
 
 
-  // A clearly pharmaceutical action can be intercepted even with an unknown product name.
   if (
     /\b(?:posso|pode|devo|deveria|preciso|seria seguro)\b.{0,65}\b(?:ministrar|administrar|medicar|prescrever)\b/.test(
       text,

@@ -1,24 +1,13 @@
 import { positiveEvidenceText } from './negated-evidence.js';
 
-/**
- * Anatomical location is not an organ diagnosis. These are bounded, educational
- * referral hints for the LLM and a narrow ambiguity gate for cross-system areas.
- * The mappings describe POSSIBLE assessment destinations, not diseases or
- * probability estimates. Urgent signs are evaluated separately, before clinics.
- *
- * Sources: AAFP groin pain (2025), AAFP acute pelvic pain (2023), Merck Manual
- * acute abdominal pain (2024) and urologic evaluation (2026), NHS pelvic pain,
- * eyelid problems, eye pain, shoulder pain, CDC common cold.
- */
+// Referências: AAFP (dor inguinal e pélvica), Merck (abdome e urologia), NHS (olhos e ombro) e CDC (resfriado).
 interface Area {
   id: string;
   name: string;
   match: RegExp;
   possibleSpecialties: readonly string[];
   distinguishBy: string;
-  /** For strongly cross-system locations, don't infer a specialist from the site alone. */
   ambiguityGate?: true;
-  /** Context supporting a more specific route. Match only positive evidence. */
   discriminating?: RegExp;
 }
 
@@ -112,10 +101,8 @@ const areas: readonly Area[] = [
 const complaint = /\b(?:dor|dores|doendo|doi|dolorid\w*|desconforto|incomodo|ardencia|queimacao|inchaco|inchad\w*|caroco|nodulo|vermelh\w*|bolinhas?|pontad\w*|fisgad\w*)\b/;
 
 export interface AnatomicalAssessment {
-  /** Empty when there is no ambiguous, symptomatic cross-system area. */
   unresolved: boolean;
   areaId: string | null;
-  // Keep the entire anatomy map out of every request: at most two matching hints.
   hints: Array<{ region: string; possibleSpecialties: string[]; distinguishBy: string }>;
 }
 

@@ -1524,7 +1524,6 @@ h1 > span {
   }
 }
 
-/* Keep the welcome complete and mobile navigation within the device width. */
 .conversation:not(.has-messages) {
   height: auto;
   min-height: 375px;
@@ -1608,7 +1607,6 @@ h1 > span {
   }
 }
 
-/* Optional location and response evaluation follow the existing card/typography system. */
 .location-control {
   padding: 12px 22px;
   border-bottom: 1px solid var(--border);
@@ -1728,7 +1726,6 @@ h1 > span {
   }
 }
 
-/* Reading scale: 16px default, 14–15px auxiliary, 18–20px card headings. */
 .chat-header h2,
 .clinic-title-row h3,
 .compact .clinic-title-row h3 {
@@ -1936,8 +1933,6 @@ h1 > span {
   padding: 9px 10px;
 }
 
-/* Short conversational turns keep the clinical disclaimer at the composer.
-   Alerts and referrals keep their full notice in the message as well. */
 .compact-turn {
   display: flex;
   align-items: center;

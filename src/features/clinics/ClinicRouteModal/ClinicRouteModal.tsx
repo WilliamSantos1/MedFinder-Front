@@ -27,7 +27,6 @@ interface RouteResponse {
   }[];
 }
 
-// Ajusta o enquadramento do mapa para mostrar os dois pontos
 function MapBounds({
   userLocation,
   clinicLocation,
@@ -102,8 +101,7 @@ export function ClinicRouteModal({
 
       const routeData = data.routes[0];
 
-      // OSRM retorna [longitude, latitude].
-      // Leaflet utiliza [latitude, longitude].
+      // O OSRM retorna longitude antes de latitude. O Leaflet usa a ordem inversa.
       const coordinates = routeData.geometry.coordinates.map(
         ([longitude, latitude]) => [latitude, longitude] as [number, number]
       );

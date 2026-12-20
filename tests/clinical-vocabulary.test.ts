@@ -10,7 +10,6 @@ function route(message: string) {
   return routeComplaint([message], patientProfile([message]));
 }
 
-// These are routing associations, NOT diagnoses or unconditional referrals.
 const vocabularyCases: ReadonlyArray<readonly [string, string]> = [
   ['Dor no tríceps após a academia', 'ortopedia'],
   ['Dor no bíceps após exercício', 'ortopedia'],

@@ -100,8 +100,6 @@ describe('Entrevista por sintomas e proteção contra herança indevida de Pedia
       [firstMessage], first.context,
     );
     expect(generate).toHaveBeenCalledTimes(1);
-    // Após esforço, o roteador atualizado recupera Ortopedia mesmo quando
-    // a LLM tenta inventar Pediatria. A proteção continua sendo testada.
     expect(second.specialty?.id).toBe('ortopedia');
     expect(second.specialty?.id).not.toBe('pediatria');
     expect(second.clinics.every((clinic) => clinic.specialties.includes('ortopedia'))).toBe(true);

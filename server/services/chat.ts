@@ -191,8 +191,7 @@ export class ChatService {
   ) {}
 
   async answer(request: ChatRequest): Promise<ChatResponse> {
-    // Scope the clinical episode BEFORE safety, routing, confirmation or RAG.
-    // A new person must never inherit symptoms, urgency or specialty from the previous patient.
+    // A troca de paciente encerra o contexto anterior antes da verificação de urgência.
     const memoryQuestion = recallEpisode(request.message) !== null;
     const presentation = appQuestion(request.message);
     const conversation = careConversation(request);
@@ -201,7 +200,6 @@ export class ChatService {
       conversation.history = request.context.episode.messages;
       conversation.care = request.context.care;
     }
-    // A greeting before the first complaint is part of the visible log only.
     if (!request.context?.episode) {
       conversation.history = conversation.history.filter(
         (entry) => !appQuestion(entry) && !isSocialMessage(entry) && recallEpisode(entry) === null,
@@ -218,7 +216,6 @@ export class ChatService {
     );
     const scopedMessages = [...conversation.history, request.message];
     const patient = patientProfile(scopedMessages, waitingAge, remembered);
-    // "8 meses" is an age in this turn, not the duration of the symptom.
     if (
       waitingAge &&
       patient.ageYears !== null &&
@@ -255,8 +252,6 @@ export class ChatService {
     if (response.mode === 'catalog') processing.answerSource = 'catalog';
     response.processing = processing;
     if (response.context && response.mode !== 'safety') {
-      // Administrative and conversational detours must not change the patient,
-      // consume an interview answer, or replace the clinical recommendation.
       const detour =
         response.intent !== 'care_navigation' ||
         specialtyConfirmationRequest(request.message) ||
@@ -291,7 +286,7 @@ export class ChatService {
           }
         }
         const failure = response.status === 'llm_unavailable';
-        // A failed attempt must not consume the pending question twice on retry.
+        // Uma nova tentativa deve reutilizar a pergunta pendente.
         if (failure && activeRequest.context?.care)
           response.context.care = activeRequest.context.care;
         const retained =
@@ -322,8 +317,6 @@ export class ChatService {
     const semanticFirst = this.provider.mode !== 'demo';
     let activeRequest = request;
 
-    // 1) Deterministic safety always wins and never waits for an LLM/RAG,
-    // but it only evaluates the current clinical episode.
     const followUpAlert = !conversation.newEpisode
       ? skinFollowUpAlert(conversation.care?.questionTexts, normalize(request.message))
       : null;
@@ -416,7 +409,6 @@ export class ChatService {
       processing.answerSource = 'memory';
       return this.explain(request, referralId);
     }
-    // An uncertain answer after a completed referral is not a new search.
     if (
       !conversation.newEpisode &&
       referralId &&
@@ -441,7 +433,6 @@ export class ChatService {
         return this.aside(request, note);
       }
     }
-    // 2) Conversational confirmation reuses a specialty only inside the SAME clinical episode.
     if (!conversation.newEpisode && specialtyConfirmationRequest(request.message) && referralId) {
       const specialty = await this.resolver.byId(referralId);
       if (
@@ -495,14 +486,9 @@ export class ChatService {
       }
     }
 
-    // 3) Explicit catalog requests are resolved entirely from the database.
-    // A new patient cannot inherit the previous patient's specialty/clinic context.
     const catalogRoute = await routeCatalog(activeRequest, this.catalog, this.resolver);
     if (catalogRoute) return this.catalogAnswer(activeRequest, catalogRoute);
 
-    // Persist symptom status per patient and use ONLY still-active facts to
-    // score referrals. A resolved eye complaint must never anchor the next
-    // recommendation to Oftalmologia when the remaining issue is nasal.
     const previousSymptoms =
       activeRequest.context?.symptomState ?? symptomLedgerFromMessages(conversation.history);
     const symptomState = updateSymptomLedger(previousSymptoms, request.message);
@@ -520,13 +506,7 @@ export class ChatService {
       },
     };
 
-    // Catalog questions must not count as answers to an open clinical interview.
-    // Record only a genuine clinical follow-up after catalog intent was ruled out.
-    // Preserve answers to questions within this episode. A simple "não" is
-    // evidence only for an associated-signs question that was actually asked.
     const missingComplaint = needsMainSymptom(scopedMessages);
-    // Once the symptom is described, start the clinical interview with its own
-    // budget. An age and a location alone must never exhaust that budget.
     if (!missingComplaint && conversation.care?.questions.includes('main_symptom')) {
       conversation.care = undefined;
       activeRequest.context = { ...activeRequest.context!, care: undefined };
@@ -537,9 +517,6 @@ export class ChatService {
       const isNo = /^(?:nao|nao tenho|nenhum|nenhuma|nada|nenhum deles|nenhuma delas)[.! ]*$/.test(
         reply,
       );
-      // A user may answer two questions in one message: "começou hoje. não".
-      // A stand-alone negative after punctuation answers the associated-signs
-      // question instead of forcing another identical round of questions.
       const finalStandaloneNo = /(?:^|[.!?;]\s*)(?:nao|nenhum|nenhuma|nada)[.!? ]*$/.test(reply);
       const isYes = /^(?:sim|sim tenho|tenho sim)[.! ]*$/.test(reply);
       const explicitKnown = assessDetail([request.message]).known;
@@ -570,8 +547,6 @@ export class ChatService {
           context: { ...activeRequest.context, care },
         };
 
-      // The user affirmed at least one warning sign, but did not identify it.
-      // Clarify rather than assuming "no symptoms" or offering elective clinics.
       if (
         isYes &&
         priorCare.questions.includes('associated_symptoms') &&
@@ -600,7 +575,6 @@ export class ChatService {
       }
     }
 
-    // A plan written alongside a symptom must filter the clinically selected specialty as well.
     const meta = await this.catalog.metadata();
     const plans = resolveInsurances(request.message, meta.insurances);
     if (
@@ -646,10 +620,6 @@ export class ChatService {
     const routing = routeComplaint(scopedMessages, patient, currentEvidence);
     const hasPendingAge = Boolean(patient.needsAge && patient.ageYears === null);
 
-    // A question challenging a previous referral ("não seria mais indicado
-    // Ortopedia?") is NOT medication advice or a new symptom. Reassess the
-    // ORIGINAL clinical evidence without treating the requested specialty as
-    // a symptom. Do not inherit a three-round fallback as a final judgment.
     const referralChallenge =
       /\b(?:nao seria|seria|nao e|acha que|poderia ser|por que nao|porque nao)\b.{0,75}\b(?:indicado|indicada|adequado|adequada|melhor|especialidade|especialista)\b/.test(
         reply,
@@ -715,7 +685,6 @@ export class ChatService {
     if (!semanticFirst && (routing.socialOnly || !routing.healthComplaint))
       return this.describeComplaintResponse(activeRequest);
 
-    // Never infer a child's age from the caregiver or another episode.
     const missingAge = (): ChatResponse => {
       return {
         ...empty(),
@@ -759,19 +728,9 @@ export class ChatService {
       return response;
     }
 
-    // Deterministic early referrals below are confined to the explicit demo.
 
-    // 4) Localized pain is NOT a diagnosis. For an under-described back, foot,
-    // shoulder, knee, etc. first collect onset, relevant associated signs and
-    // what triggered it. The deterministic high-score shortcut must not skip
-    // these clinically useful questions.
     const musculoskeletal = !skin && needsMusculoskeletalIntake(scopedMessages);
     const intakeTopics = skin ? [] : adaptiveIntakeTopics(scopedMessages, conversation.care);
-    // Cross-system anatomy is a reason to ask discriminating questions, NOT a
-    // reason to silently bypass the semantic model. In generative mode the
-    // model still interprets the very first complaint; the backend constrains
-    // the output and asks required questions before any elective referral.
-    // Demo mode keeps its deterministic, offline intake without an LLM.
     const unresolvedAnatomy = assessAnatomicalDifferential(currentEvidence).unresolved;
     if (
       !semanticFirst &&
@@ -797,10 +756,7 @@ export class ChatService {
         scopedMessages.join('\n'),
       );
 
-    // The three-round cap prevents looping; it is NOT a reason by itself
-    // to erase a well-supported specialist recommendation. When the patient
-    // has answered nothing discriminating ("não sei" repeatedly), retain a
-    // cautious general destination without asking the LLM to hallucinate.
+    // O limite de rodadas evita repetição e não autoriza inferir dados ausentes.
     const assessment = assessDetail(scopedMessages);
     const knownDetails = assessment.known;
     const answeredDetails = new Set(conversation.care?.answeredTopics ?? []);
@@ -843,9 +799,6 @@ export class ChatService {
       }
     }
 
-    // Fully described, straightforward complaints can still use fast-path.
-    // After an interactive intake, give the semantic model a chance to check
-    // the candidate specialty instead of blindly forcing the body-location rule.
     const needsSemanticReview =
       Boolean(conversation.care?.round) &&
       (musculoskeletal ||
@@ -872,9 +825,6 @@ export class ChatService {
         );
     }
 
-    // 5) Truly underspecified complaints use the router's discriminating question.
-    // Medium-confidence overlap (for example dizziness) gets a short interview of at most
-    // two useful questions. If the user answers only one, the other may be retried once.
     const requestedTopics = routing.needsClarification
       ? routing.clarificationTopics
       : !preferred && routing.confidence === 'medium' && routing.candidates.length > 1
@@ -893,7 +843,6 @@ export class ChatService {
         scopedMessages.join('\n'),
       );
 
-    // Constrain both the prompt and its output to the same plausible areas.
     const supported = modelCandidateIds(routing, patient);
     const evidenceIds = pediatricBackPain
       ? ['pediatria']
@@ -908,8 +857,6 @@ export class ChatService {
       specialties = general ? [general] : [];
     }
 
-    // Pediatria is never a valid default for an unknown-age or adult patient.
-    // It cannot be inferred merely from a relative or a previous conversation.
     const requestedPediatrics = /\b(?:pediatra|pediatria)\b/.test(normalize(request.message));
     if (
       patient.adultReported ||
@@ -922,12 +869,9 @@ export class ChatService {
       const general = await this.resolver.byId(broadFallbackId(patient));
       if (general) specialties = [general];
     }
-    // Local alerts, memory and directory queries precede external consent.
     const external = externalProvider(this.provider.mode);
     if (external && !request.consent) throw new ConsentRequiredError(external);
 
-    // An overloaded local model must not turn a guess from keywords into an
-    // apparently model-validated specialist recommendation.
     if (this.inFlight >= this.maxConcurrency)
       return semanticFirst
         ? this.semanticUnavailable(
@@ -1007,8 +951,6 @@ export class ChatService {
     if (draft.urgency === 'emergency' || draft.urgency === 'prompt')
       return safetyResponse(draft.urgency);
 
-    // A paraphrase can be recognized by the model. Only the current episode,
-    // never a generated number or generated catalog data, supplies the answer.
     if (
       semanticFirst &&
       draft.intent &&
@@ -1038,8 +980,6 @@ export class ChatService {
         return this.aside(request, this.about());
     }
     const useReply = (response: ChatResponse) => {
-      // A model may leave the subject in the structured specialty field.
-      // Supply it only if that same suggestion passed the referral checks.
       const addSubject =
         response.specialty &&
         processing.referralByModel &&
@@ -1151,17 +1091,10 @@ export class ChatService {
         specialty = match.specialty;
     }
 
-    // Mandatory independent referral validation for EVERY confidence level,
-    // not just 'high'. A known but unrelated specialty (e.g. Ortopedia for
-    // nasal congestion/fever) must never become a list of unrelated clinics.
-    // Unknown new symptoms are interpreted by the model, but a specialty
-    // without independently supported clinical evidence is not asserted.
     if (specialty && !isSupportedReferral(specialty.id, routing, patient)) {
       specialty = null;
     }
 
-    // A pediatric suggestion cannot override an explicitly adult patient. Recover to the broad
-    // adult entry point instead of displaying an invalid model choice.
     if (
       specialty?.id === 'pediatria' &&
       (patient.adultReported ||
@@ -1170,8 +1103,6 @@ export class ChatService {
     )
       specialty = null;
 
-    // Only after successful inference. A general answer or the end of the
-    // interview cannot erase a clear specialist match.
     const decision = pediatricBackPain
       ? { specialtyId: 'pediatria' }
       : selectEvidenceBackedReferral(
@@ -1545,8 +1476,6 @@ export class ChatService {
                   : 'Área sugerida para a primeira avaliação da queixa relatada.',
       },
     };
-    // Respect an explicit correction such as "nenhuma clínica, só quero a
-    // especialidade". Never respond with unrelated generic catalog cards.
     if (requestsSpecialtyWithoutClinics(request.message)) {
       response.context = {
         specialtyId: specialty.id,
@@ -1597,8 +1526,6 @@ export class ChatService {
       clinicIds: visibleIds,
       catalog: {
         ...context.catalog!,
-        // New global/named searches establish a new group. Follow-up filters
-        // keep the original group even if only one (or zero) clinics matched.
         selectionIds:
           route.scope === 'selection' ? (route.selectionIds ?? route.clinicIds ?? []) : visibleIds,
         resultIds: visibleIds,
@@ -1675,8 +1602,6 @@ export class ChatService {
         clinicIds: clinics.map((clinic) => clinic.id),
         city,
         insurance,
-        // A new clinical navigation answer starts a new comparison set.
-        // This prevents the first insurer filter from erasing earlier cards.
         catalog: {
           scope: 'selection',
           clinicIds: clinics.map((clinic) => clinic.id),
@@ -1711,17 +1636,14 @@ export class ChatService {
       ];
       return response;
     }
-    // Simple directory filters need SQL only. Details can cite clinic documents.
     if (
       (base.mode === 'catalog' && base.intent !== 'clinic_information') ||
       (externalProvider(this.provider.mode) && !request.consent)
     )
       return response;
     try {
-      // RAG enriches ONLY clinic IDs already selected by SQL filters; it never chooses specialty.
       const rag = await this.retriever.search(
-        // Embed only server-owned catalog values. Even redacted free text may
-        // disclose symptoms, age or fragments of the conversation.
+        // A consulta vetorial só recebe termos do catálogo, nunca o relato da pessoa.
         [specialty?.name, ...clinics.map((clinic) => clinic.name)].filter(Boolean).join(' '),
         clinics.map((clinic) => clinic.id),
       );

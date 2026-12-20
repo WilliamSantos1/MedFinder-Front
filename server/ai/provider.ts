@@ -37,8 +37,6 @@ export function externalProvider(mode: AIProvider['mode']) {
   return null;
 }
 
-// Only fixed, reviewed messages may propagate to a client. Never put a raw
-// provider response, credentials or an exception from fetch in this error.
 export class ProviderError extends Error {
   constructor(
     readonly code: NonNullable<NonNullable<ChatResponse['processing']>['errorCode']>,

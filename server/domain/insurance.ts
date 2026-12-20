@@ -13,7 +13,6 @@ const noise = new Set([
 const key = (value: string) => normalize(value).replace(/[^a-z0-9]/g, '');
 const pattern = (value: string) => new RegExp(`\\b${[...key(value)].join('[\\s.\\-]*')}\\b`, 'g');
 
-/** Names and unambiguous short forms come exclusively from the visible catalog. */
 export function resolveInsurances(message: string, options: string[]) {
   const text = normalize(message);
   const aliases = new Map<string, Set<string>>();
@@ -31,7 +30,6 @@ export function resolveInsurances(message: string, options: string[]) {
   }
   const occurrences = [...aliases].flatMap(([alias, names]) =>
     [...text.matchAll(pattern(alias))]
-      // A clinic brand alone is not an assertion about the insurance it accepts.
       .filter((match) => !/\b(?:clinica|hospital|unidade)\s+$/.test(text.slice(0, match.index)))
       .map((match) => ({ start: match.index, end: match.index + match[0].length, names })),
   );
@@ -65,7 +63,7 @@ export function resolveInsurances(message: string, options: string[]) {
   return { matches, ambiguous, planOnly };
 }
 
-/** A new, unidentified plan must never fall back to a previously selected plan. */
+// Um plano novo não reconhecido invalida o filtro anterior.
 export function hasUnrecognizedInsurance(message: string, options: string[]) {
   const text = normalize(message);
   const noun =

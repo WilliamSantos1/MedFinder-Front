@@ -36,7 +36,6 @@ const skinSource: Source = {
   isDemo: false,
 };
 
-/** Conservative injury signal; never converts an urgent complaint into an elective clinic search. */
 export function earObjectConcern(messages: string[]) {
   return messages.some((message) => {
     const text = normalize(message);
@@ -58,7 +57,6 @@ export function earObjectConcern(messages: string[]) {
   });
 }
 
-/** Reviewed descriptions, not raw model prose or diagnoses inferred from the clinic RAG. */
 export function careExplanation(messages: string[], specialty?: Specialty | null) {
   const text = normalize(messages.join('\n'));
   if (earObjectConcern(messages))
@@ -107,9 +105,6 @@ export function careExplanation(messages: string[], specialty?: Specialty | null
       text: 'A avaliação da pele ajuda a entender a queixa e a decidir se algum exame é necessário.',
       sources: [skinSource],
     };
-  // Give a short, grounded explanation of WHY this specialty was selected,
-  // without asking the small local LLM to invent a diagnosis or a rationale.
-  // These reasons are editorial navigation rules, not official publisher advice.
   if (specialty) {
     const evidence = currentReferralEvidence(messages, symptomLedgerFromMessages(messages));
     const concern = reportedConcern(evidence);

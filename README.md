@@ -40,10 +40,10 @@ O catálogo reúne **34 especialidades** em quatro cidades do Ceará. Quem já s
 
 <table width="100%">
   <tr align="center">
-    <td width="25%"><h2>🏥 50</h2>Unidades</td>
-    <td width="25%"><h2>🩺 34</h2>Áreas</td>
-    <td width="25%"><h2>📍 4</h2>Cidades</td>
-    <td width="25%"><h2>💳 35</h2>Planos</td>
+    <td width="25%"><strong>🏥 50</strong><br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"><br>Unidades</td>
+    <td width="25%"><strong>🩺 34</strong><br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"><br>Áreas</td>
+    <td width="25%"><strong>📍 4</strong><br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"><br>Cidades</td>
+    <td width="25%"><strong>💳 35</strong><br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"><br>Planos</td>
   </tr>
 </table>
 
@@ -58,39 +58,32 @@ O catálogo reúne **34 especialidades** em quatro cidades do Ceará. Quem já s
 
 <table width="100%">
   <tr align="center">
-    <th width="12%">Ícone</th>
-    <th width="38%">Material</th>
-    <th width="50%">Acesso</th>
+    <th width="37%">O que observar<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="63%">MedFinder em funcionamento<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
   </tr>
-  <tr align="center">
-    <td>🎬</td>
-    <td><strong>MedFinder em funcionamento</strong></td>
-    <td><a href="docs/readme/medfinder.gif">Abrir a demonstração ampliada</a></td>
+  <tr>
+    <td><strong>01 · Conversa</strong><br>A idade do filho ajuda a orientar a sugestão de especialidade.</td>
+    <td rowspan="3" valign="middle" align="center">
+      <a href="docs/readme/medfinder.gif"><img src="docs/readme/medfinder.gif" alt="Do relato inicial à indicação de Pediatria e à busca por clínicas no catálogo" width="100%"></a>
+      <br><a href="docs/readme/medfinder.gif">Ampliar demonstração</a>
+    </td>
   </tr>
-  <tr align="center">
-    <td>💬</td>
-    <td><strong>Conversa com IA local</strong></td>
-    <td><a href="docs/evidencias/conversa-local.png">Ver a captura com o Qwen no Ollama</a></td>
+  <tr>
+    <td><strong>02 · Catálogo</strong><br>A busca combina cidade, convênio e especialidade.</td>
   </tr>
-  <tr align="center">
-    <td>🎓</td>
-    <td><strong>Apresentação da disciplina</strong></td>
-    <td><a href="docs/ROTEIRO-DEMO.md">Abrir o roteiro de 8 a 10 minutos</a></td>
+  <tr>
+    <td><strong>03 · Apresentação</strong><br><a href="docs/evidencias/conversa-local.png">Conversa com o Qwen</a><br><a href="docs/ROTEIRO-DEMO.md">Roteiro de 8 a 10 minutos</a></td>
   </tr>
 </table>
 
-<p align="center">
-  <a href="docs/readme/medfinder.gif"><img width="100%" src="docs/readme/medfinder.gif" alt="Tela inicial, relato fictício sobre um filho, pergunta sobre a idade, sugestão de Pediatria, consulta à memória e busca de clínicas"></a>
-  <br>
-  <em>Os GIFs mostram a aplicação em modo de demonstração, com relatos fictícios e respostas locais sem IA generativa.</em>
-</p>
+<p align="center"><em>Os GIFs mostram o modo de demonstração, com relatos fictícios e respostas locais sem IA generativa.</em></p>
 
 ## 🖼️ Prévia da conversa
 
 <table width="100%">
   <tr align="center">
-    <th width="47%">💬 Como usar o assistente</th>
-    <th width="53%">🩺 Atendimento passo a passo</th>
+    <th width="47%">💬 Como usar o assistente<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="53%">🩺 Atendimento passo a passo<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
   </tr>
   <tr>
     <td><strong>01 · Descreva a queixa</strong><br>“Meu filho está com coriza.”</td>
@@ -128,9 +121,9 @@ Clique em qualquer GIF para ver os detalhes da interface.
 
 <table width="100%">
   <tr align="center">
-    <th width="21%">Funcionalidade</th>
-    <th width="43%">Como funciona</th>
-    <th width="36%">GIF</th>
+    <th width="21%">Recurso<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="43%">Como funciona<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="36%">GIF<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
   </tr>
   <tr>
     <td align="center">💬<br><strong>Memória e entrevista</strong></td>
@@ -138,7 +131,7 @@ Clique em qualquer GIF para ver os detalhes da interface.
     <td align="center"><a href="docs/readme/memoria.gif"><img src="docs/readme/memoria.gif" width="100%" alt="O usuário informa 12 anos e o chat recupera a idade na mensagem seguinte"></a></td>
   </tr>
   <tr>
-    <td align="center">🎛️<br><strong>Filtros combinados</strong></td>
+    <td align="center">🎛️<br><strong>Filtros</strong></td>
     <td>Cidade, convênio e especialidade podem ser usados juntos. A contagem muda a cada seleção, e os filtros escolhidos continuam ativos.</td>
     <td align="center"><a href="docs/readme/filtros.gif"><img src="docs/readme/filtros.gif" width="100%" alt="A lista passa de 50 para 39, 10 e 3 opções com os filtros Fortaleza, Unimed e Oftalmologia"></a></td>
   </tr>
@@ -171,12 +164,12 @@ A consulta de rota envia as coordenadas de origem e destino ao serviço externo 
 
 ## 🧠 Como o MedFinder processa uma mensagem
 
-“12 anos” pode indicar a idade de alguém ou há quanto tempo um sintoma começou. Por isso, o assistente usa o histórico da aba para identificar de quem se fala e qual queixa está em discussão. Se a pessoa mudar de “meu filho” para “agora sou eu”, o sistema separa os relatos.
+A resposta “12 anos” pode indicar a idade de alguém ou há quanto tempo um sintoma começou. Por isso, o assistente usa o histórico da aba para identificar de quem se fala e qual queixa está em discussão. Se a pessoa mudar de “meu filho” para “agora sou eu”, o sistema separa os relatos.
 
 <table width="100%">
   <tr align="center">
-    <th width="29%">Etapa</th>
-    <th width="71%">Responsabilidade</th>
+    <th width="29%">Etapa<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="71%">Responsabilidade<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
   </tr>
   <tr>
     <td><strong>01 · 💬 Contexto</strong></td>
@@ -206,12 +199,28 @@ A consulta de rota envia as coordenadas de origem e destino ao serviço externo 
 
 ### 🔎 Quando entram a IA, a memória e o RAG?
 
-| Exemplo na mesma conversa | O que o sistema pode fazer |
-| --- | --- |
-| “Meu filho está com dor de cabeça.” | Usar o modelo para interpretar o relato e perguntar a idade quando ela for relevante. |
-| “Ele tem 12 anos.” | Associar a informação ao filho e continuar a conversa sem repetir a pergunta. |
-| “Quantos anos ele tem?” | Recuperar a idade da conversa. Essa consulta pode ser resolvida sem nova geração e sem listar clínicas. |
-| “Quais clínicas aceitam Unimed?” | Consultar diretamente os cadastros, sem precisar de uma entrevista sobre sintomas. |
+<table width="100%">
+  <tr align="center">
+    <th width="40%">Exemplo na mesma conversa<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="60%">O que o sistema pode fazer<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+  </tr>
+  <tr>
+    <td>“Meu filho está com dor de cabeça.”</td>
+    <td>Usar o modelo para interpretar o relato e perguntar a idade quando ela for relevante.</td>
+  </tr>
+  <tr>
+    <td>“Ele tem 12 anos.”</td>
+    <td>Associar a informação ao filho e continuar a conversa sem repetir a pergunta.</td>
+  </tr>
+  <tr>
+    <td>“Quantos anos ele tem?”</td>
+    <td>Recuperar a idade da conversa. Essa consulta pode ser resolvida sem nova geração e sem listar clínicas.</td>
+  </tr>
+  <tr>
+    <td>“Quais clínicas aceitam Unimed?”</td>
+    <td>Consultar diretamente os cadastros, sem precisar de uma entrevista sobre sintomas.</td>
+  </tr>
+</table>
 
 **O RAG é restrito ao catálogo de clínicas.** A busca usa os nomes das unidades selecionadas e a especialidade, quando disponível. O relato dos sintomas fica fora da consulta vetorial. A escolha da especialidade acontece antes dessa etapa.
 
@@ -219,8 +228,8 @@ Para conferir o que ocorreu em cada resposta, expanda os **detalhes de processam
 
 <table width="100%">
   <tr align="center">
-    <th width="50%">🤖 Entrevista com o modelo local</th>
-    <th width="50%">🧠 Recuperação da memória</th>
+    <th width="50%">🤖 Entrevista com o modelo local<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="50%">🧠 Recuperação da memória<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
   </tr>
   <tr align="center">
     <td><a href="docs/evidencias/conversa-local.png"><img src="docs/evidencias/conversa-local.png" alt="Captura do projeto durante uma conversa com o modelo local" width="100%"></a></td>
@@ -240,8 +249,8 @@ A versão 3.0 reúne dados de unidades da Região Metropolitana de Fortaleza e l
 
 <table width="100%">
   <tr align="center">
-    <th colspan="2" width="41%">📍 Unidades por cidade</th>
-    <th colspan="2" width="59%">📚 Dados disponíveis</th>
+    <th colspan="2" width="41%">📍 Unidades por cidade<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th colspan="2" width="59%">📚 Dados disponíveis<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
   </tr>
   <tr>
     <td width="29%">Fortaleza</td><td width="12%" align="center">39</td>
@@ -275,44 +284,44 @@ Uma especialidade reconhecida pelo assistente pode ainda não ter uma unidade ca
 
 <table width="100%">
   <tr align="center">
-    <th width="17%">Ícones</th>
-    <th width="30%">Tecnologia</th>
-    <th width="53%">Aplicação no MedFinder</th>
+    <th width="17%">Logo<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="30%">Tecnologia<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="53%">Aplicação no MedFinder<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
   </tr>
   <tr>
-    <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg" width="31" height="31" alt="react">&nbsp;&nbsp;<img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/typescript/typescript-original.svg" width="31" height="31" alt="typescript"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg" width="31" height="31" alt="react"> <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/typescript/typescript-original.svg" width="31" height="31" alt="typescript"></td>
     <td align="center"><strong>React 19 e TypeScript</strong></td>
-    <td>Componentes do chat, filtros, estado da conversa e contratos compartilhados.</td>
+    <td>Telas do chat, filtros, estado da conversa e tipos comuns à API e à interface.</td>
   </tr>
   <tr>
-    <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vitejs/vitejs-original.svg" width="31" height="31" alt="vitejs">&nbsp;&nbsp;<img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/tailwindcss/tailwindcss-original.svg" width="31" height="31" alt="tailwindcss"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vitejs/vitejs-original.svg" width="31" height="31" alt="vitejs"> <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/tailwindcss/tailwindcss-original.svg" width="31" height="31" alt="tailwindcss"></td>
     <td align="center"><strong>Vite e Tailwind CSS</strong></td>
-    <td>Servidor de desenvolvimento, compilação da interface e estilos responsivos.</td>
+    <td>Servidor local, build da interface e estilos para telas de vários tamanhos.</td>
   </tr>
   <tr>
-    <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nodejs/nodejs-original.svg" width="31" height="31" alt="nodejs">&nbsp;&nbsp;<img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/fastify/fastify-original.svg" width="31" height="31" alt="fastify"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/nodejs/nodejs-original.svg" width="31" height="31" alt="nodejs"> <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/fastify/fastify-original.svg" width="31" height="31" alt="fastify"></td>
     <td align="center"><strong>Node.js, Fastify e Zod</strong></td>
-    <td>API, validação das mensagens e coordenação das etapas de atendimento.</td>
+    <td>API, validação dos dados e controle das etapas do chat.</td>
   </tr>
   <tr>
-    <td align="center"><img src="https://cdn.simpleicons.org/ollama/208B7C" width="31" height="31" alt="ollama">&nbsp;&nbsp;<img src="https://cdn.simpleicons.org/openrouter/208B7C" width="31" height="31" alt="openrouter"></td>
+    <td align="center"><img src="https://cdn.simpleicons.org/ollama/208B7C" width="31" height="31" alt="ollama"> <img src="https://cdn.simpleicons.org/openrouter/208B7C" width="31" height="31" alt="openrouter"></td>
     <td align="center"><strong>Ollama e OpenRouter</strong></td>
-    <td>Geração local ou online. O servidor também aceita integração direta com a OpenAI.</td>
+    <td>Geração local ou online. A API também aceita o uso direto da OpenAI.</td>
   </tr>
   <tr>
     <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/postgresql/postgresql-original.svg" width="31" height="31" alt="postgresql"></td>
     <td align="center"><strong>PostgreSQL, PGlite e pgvector</strong></td>
-    <td>Catálogo relacional e busca por similaridade nos documentos das unidades.</td>
+    <td>Filtros SQL e busca por vetores nos dados das clínicas.</td>
   </tr>
   <tr>
     <td align="center"><img src="https://cdn.simpleicons.org/leaflet/269960" width="31" height="31" alt="leaflet"></td>
     <td align="center"><strong>Leaflet e OSRM</strong></td>
-    <td>Visualização do mapa e cálculo de rotas até as clínicas.</td>
+    <td>Mapa e cálculo da rota até a clínica.</td>
   </tr>
   <tr>
-    <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vitest/vitest-original.svg" width="31" height="31" alt="vitest">&nbsp;&nbsp;<img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/playwright/playwright-original.svg" width="31" height="31" alt="playwright"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vitest/vitest-original.svg" width="31" height="31" alt="vitest"> <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/playwright/playwright-original.svg" width="31" height="31" alt="playwright"></td>
     <td align="center"><strong>Vitest e Playwright</strong></td>
-    <td>Testes das regras, integração da API e simulação de jornadas no navegador.</td>
+    <td>Testes das regras, da API e dos fluxos no navegador.</td>
   </tr>
 </table>
 
@@ -322,11 +331,12 @@ Uma especialidade reconhecida pelo assistente pode ainda não ter uma unidade ca
 
 ```text
 MedFinder-Front/
+├── config/                # TypeScript e Playwright
 ├── data/                  # Unidades, documentos e casos de regressão
 ├── docs/                  # Guias, evidências e relatórios da disciplina
 │   └── readme/            # Capa e demonstrações em GIF
 ├── e2e/                   # Testes de navegação com Playwright
-├── public/                # Arquivos estáticos
+├── public/                # Ícone da aplicação
 ├── scripts/               # Inicialização, diagnóstico e auditoria
 ├── server/
 │   ├── ai/                # Integração com os provedores de IA
@@ -340,6 +350,7 @@ MedFinder-Front/
 │   ├── features/          # Conversa, catálogo e mapa
 │   └── hooks/             # Estado e interações do navegador
 ├── tests/                 # Testes unitários e de integração
+│   └── scenarios/         # Verificações dos fluxos após a compilação
 └── package.json           # Dependências e comandos do projeto
 ```
 
@@ -368,21 +379,48 @@ Os comandos abaixo usam Windows. No Linux ou macOS, use `npm` e `npx` no lugar d
 
 ### 2. Escolher um modo de execução
 
-| Modo | Comando | Requisito |
-| --- | --- | --- |
-| 🟢 **IA local** | `npm.cmd run ia` | [Ollama](https://ollama.com/download/windows) instalado e aberto. |
-| 🌐 **IA online** | `npm.cmd run openrouter` | Internet e chave do OpenRouter. |
-| 🧪 **Demo** | Veja os passos abaixo. | Use o **CMD**. Dispensa modelos. |
+<table width="100%">
+  <tr align="center">
+    <th width="22%">Modo<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="35%">Comando<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="43%">Requisito<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+  </tr>
+  <tr>
+    <td>🟢 <strong>IA local</strong></td>
+    <td><code>npm.cmd run ia</code></td>
+    <td><a href="https://ollama.com/download/windows">Ollama</a> instalado e aberto.</td>
+  </tr>
+  <tr>
+    <td>🌐 <strong>IA online</strong></td>
+    <td><code>npm.cmd run openrouter</code></td>
+    <td>Internet e chave do OpenRouter.</td>
+  </tr>
+  <tr>
+    <td>🧪 <strong>Demo</strong></td>
+    <td>Veja os passos abaixo.</td>
+    <td>Use o <strong>CMD</strong>. Dispensa modelos.</td>
+  </tr>
+</table>
 
 <details>
   <summary><strong>🟢 Ollama • modelos e primeira execução</strong></summary>
 
 O comando `npm.cmd run ia` baixa os modelos que faltam, prepara o catálogo e verifica a geração antes de iniciar a aplicação. Reserve cerca de **2,5 GB** para os modelos.
 
-| Função | Modelo padrão |
-| --- | --- |
-| Conversa e perguntas | `qwen3:1.7b` |
-| Vetores dos documentos das clínicas | `bge-m3` |
+<table width="100%">
+  <tr align="center">
+    <th width="47%">Função<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="53%">Modelo padrão<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+  </tr>
+  <tr>
+    <td>Conversa e perguntas</td>
+    <td><code>qwen3:1.7b</code></td>
+  </tr>
+  <tr>
+    <td>Vetores dos documentos das clínicas</td>
+    <td><code>bge-m3</code></td>
+  </tr>
+</table>
 
 Nas próximas execuções, abra o Ollama e rode `npm.cmd run dev`. Para verificar a conexão, a geração e os documentos, use `npm.cmd run diagnostico`. Consulte o [guia do Ollama](docs/OLLAMA.md) para ajustes de configuração.
 
@@ -425,12 +463,16 @@ Aguarde a inicialização e acesse [**http://localhost:5173**](http://localhost:
 
 <table width="100%">
   <tr align="center">
-    <th width="48%">O que conferir</th>
-    <th width="52%">Comandos</th>
+    <th width="48%">O que conferir<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="52%">Comandos<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
   </tr>
   <tr>
-    <td><strong>Qualidade do código</strong><br>Lint, compilação e testes automatizados.</td>
+    <td><strong>Qualidade do código</strong><br>Lint, compilação e testes.</td>
     <td><code>npm.cmd run check</code></td>
+  </tr>
+  <tr>
+    <td><strong>Cenários de integração</strong><br>Após o build, teste o chat, os filtros e a indicação de área.</td>
+    <td><code>npm.cmd run test:scenarios</code></td>
   </tr>
   <tr>
     <td><strong>Navegador</strong><br>Fluxos da interface no computador e no celular.</td>
@@ -441,11 +483,11 @@ Aguarde a inicialização e acesse [**http://localhost:5173**](http://localhost:
     <td><code>npm.cmd run audit:catalog</code></td>
   </tr>
   <tr>
-    <td><strong>Roteamento</strong><br>Casos de regressão e tempo de processamento do roteador.</td>
+    <td><strong>Roteamento</strong><br>Regressões e tempo de resposta do roteador.</td>
     <td><code>npm.cmd run audit:routing</code><br><code>npm.cmd run benchmark:routing</code></td>
   </tr>
   <tr>
-    <td><strong>IA local</strong><br>Memória e encaminhamentos com o Ollama e o Qwen disponíveis.</td>
+    <td><strong>IA local</strong><br>Memória e sugestões de área com Ollama e Qwen ativos.</td>
     <td><code>npm.cmd run test:conversa</code><br><code>npm.cmd run test:especialidades</code></td>
   </tr>
 </table>
@@ -454,24 +496,59 @@ Na verificação da versão documentada, **65 de 65 casos** da [base de regress�
 
 ### 🎯 Roteiro rápido para a apresentação
 
-| Ação | Resultado a observar |
-| --- | --- |
-| Escreva “Meu filho está com coriza” e responda “12 anos”. | O chat usa a idade para contextualizar a sugestão. |
-| Pergunte “Quantos anos tem o meu filho?”. | A resposta recupera a idade sem repetir a lista de clínicas. |
-| Clique em **Nova conversa** e pergunte a idade novamente. | A informação da conversa anterior deixa de estar disponível. |
-| Em **Encontrar clínicas**, selecione **Fortaleza → Unimed → Oftalmologia**. | Na base distribuída, o total passa de **50** para **39**, depois **10** e finalmente **3** unidades. |
+<table width="100%">
+  <tr align="center">
+    <th width="36%">Ação<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="64%">Resultado a observar<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+  </tr>
+  <tr>
+    <td>Escreva “Meu filho está com coriza” e responda “12 anos”.</td>
+    <td>O chat usa a idade para contextualizar a sugestão.</td>
+  </tr>
+  <tr>
+    <td>Pergunte “Quantos anos tem o meu filho?”.</td>
+    <td>A resposta recupera a idade sem repetir a lista de clínicas.</td>
+  </tr>
+  <tr>
+    <td>Clique em <strong>Nova conversa</strong> e pergunte a idade novamente.</td>
+    <td>A informação da conversa anterior deixa de estar disponível.</td>
+  </tr>
+  <tr>
+    <td>Em <strong>Encontrar clínicas</strong>, selecione <strong>Fortaleza → Unimed → Oftalmologia</strong>.</td>
+    <td>Na base distribuída, o total passa de <strong>50</strong> para <strong>39</strong>, depois <strong>10</strong> e finalmente <strong>3</strong> unidades.</td>
+  </tr>
+</table>
 
 ---
 
 ## 📚 Documentação complementar
 
-| Área | Materiais |
-| --- | --- |
-| 🏗️ Arquitetura | [Visão geral](docs/ARQUITETURA-3.0.md) · [API](docs/API.md) · [Feedback](docs/FEEDBACK.md) |
-| 💬 Conversa | [Memória e entrevista](docs/MEMORIA-E-ENTREVISTA.md) · [Especialidades](docs/ESPECIALIDADES.md) · [Diagnóstico do chat](docs/CONVERSA-E-DIAGNOSTICO.md) |
-| 🏥 Catálogo | [IA e catálogo](docs/IA-E-CATALOGO.md) · [Dados e origem](docs/CATALOGO-3.0.md) · [Fontes](docs/FONTES-3.0.md) · [Documentos das clínicas](data/clinic-documents.public.json) |
-| 🧪 Avaliação | [Matriz de cobertura](docs/MATRIZ-COBERTURA.md) · [Métricas](docs/VALIDACAO-3.0.md) · [Validação do artefato](docs/VALIDACAO-ARTEFATO.md) |
-| 🎓 Entrega | [Critérios da disciplina](docs/CRITERIOS-AVALIACAO.md) · [Relatório final](docs/RELATORIO-FINAL.md) · [Notas da versão 3.0](docs/RELEASE-NOTES-3.0.md) |
+<table width="100%">
+  <tr align="center">
+    <th width="24%">Área<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="76%">Materiais<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+  </tr>
+  <tr>
+    <td><strong>🏗️ Arquitetura</strong></td>
+    <td><a href="docs/ARQUITETURA-3.0.md">Visão geral</a> · <a href="docs/ATIVACAO.md">Ambientes</a> · <a href="docs/API.md">API</a> · <a href="docs/FEEDBACK.md">Feedback</a></td>
+  </tr>
+  <tr>
+    <td><strong>💬 Conversa</strong></td>
+    <td><a href="docs/MEMORIA-E-ENTREVISTA.md">Memória e entrevista</a> · <a href="docs/ESPECIALIDADES.md">Especialidades</a> · <a href="docs/CONVERSA-E-DIAGNOSTICO.md">Diagnóstico do chat</a></td>
+  </tr>
+  <tr>
+    <td><strong>🏥 Catálogo</strong></td>
+    <td><a href="docs/IA-E-CATALOGO.md">IA e catálogo</a> · <a href="docs/CATALOGO-3.0.md">Dados e origem</a> · <a href="docs/FONTES-3.0.md">Fontes</a> · <a href="data/clinic-documents.public.json">Documentos das clínicas</a></td>
+  </tr>
+  <tr>
+    <td><strong>🧪 Avaliação</strong></td>
+    <td><a href="docs/MATRIZ-COBERTURA.md">Matriz de cobertura</a> · <a href="docs/VALIDACAO-3.0.md">Métricas</a> · <a href="docs/VALIDACAO-ARTEFATO.md">Validação do artefato</a></td>
+  </tr>
+  <tr>
+    <td><strong>🎓 Entrega</strong></td>
+    <td><a href="docs/CRITERIOS-AVALIACAO.md">Critérios da disciplina</a> · <a href="docs/RELATORIO-FINAL.md">Relatório final</a> · <a href="docs/RELEASE-NOTES-3.0.md">Notas da versão 3.0</a></td>
+  </tr>
+</table>
 
 ---
 
@@ -479,37 +556,48 @@ Na verificação da versão documentada, **65 de 65 casos** da [base de regress�
 
 ## 👨‍💻 Autoria
 
-Contribuições registradas no [histórico do MedFinder](https://github.com/WilliamSantos1/MedFinder-Front/commits/main/). Clique no avatar para abrir o perfil ou no texto para ver os commits.
-
-<div align="left">
-  <a href="https://github.com/WilliamSantos1"><img src="https://avatars.githubusercontent.com/u/179257118?v=4&amp;s=144" alt="Perfil de WilliamSantos1" width="72" height="72" align="middle"></a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/WilliamSantos1/MedFinder-Front/commits/main/?author=WilliamSantos1"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;weight=700&amp;size=18&amp;pause=2500&amp;color=16977F&amp;vCenter=true&amp;width=608&amp;height=72&amp;lines=WilliamSantos1+%7C+Mapa%2C+rotas+e+cart%C3%B5es+das+cl%C3%ADnicas" alt="WilliamSantos1 | Mapa, rotas e cartões das clínicas" width="78%" align="middle"></a>
-</div>
-
-<hr>
-
-<div align="left">
-  <a href="https://github.com/vitincmf"><img src="https://avatars.githubusercontent.com/u/213121293?v=4&amp;s=144" alt="Perfil de vitincmf" width="72" height="72" align="middle"></a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/WilliamSantos1/MedFinder-Front/commits/main/?author=vitincmf"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;weight=700&amp;size=18&amp;pause=2500&amp;color=16977F&amp;vCenter=true&amp;width=608&amp;height=72&amp;lines=vitincmf+%7C+Contexto+da+conversa+e+testes" alt="vitincmf | Contexto da conversa e testes" width="78%" align="middle"></a>
-</div>
-
-<hr>
-
-<div align="left">
-  <a href="https://github.com/o0-James-0o"><img src="https://avatars.githubusercontent.com/u/116586901?v=4&amp;s=144" alt="Perfil de o0-James-0o" width="72" height="72" align="middle"></a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/WilliamSantos1/MedFinder-Front/commits/main/?author=o0-James-0o"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;weight=700&amp;size=18&amp;pause=2500&amp;color=16977F&amp;vCenter=true&amp;width=608&amp;height=72&amp;lines=James+Taylor+%7C+OpenRouter+e+mem%C3%B3ria+da+conversa" alt="James Taylor | OpenRouter e memória da conversa" width="78%" align="middle"></a>
-</div>
-
-<hr>
-
-<div align="left">
-  <a href="https://github.com/Setanta01"><img src="https://avatars.githubusercontent.com/u/121433394?v=4&amp;s=144" alt="Perfil de Setanta01" width="72" height="72" align="middle"></a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/WilliamSantos1/MedFinder-Front/commits/main/?author=Setanta01"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;weight=700&amp;size=18&amp;pause=2500&amp;color=16977F&amp;vCenter=true&amp;width=608&amp;height=72&amp;lines=Setanta01+%7C+Avalia%C3%A7%C3%A3o+das+respostas+e+da+sess%C3%A3o" alt="Setanta01 | Avaliação das respostas e da sessão" width="78%" align="middle"></a>
-</div>
+<table width="100%">
+  <tr align="center">
+    <th width="19%">Integrante<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+    <th width="81%">Contribuição<br><img src="docs/readme/linha.svg" alt="" width="100%" height="2"></th>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <a href="https://github.com/WilliamSantos1"><img src="docs/readme/equipe/william.svg" width="90" alt="Foto de William"><br><strong>William</strong></a>
+    </td>
+    <td valign="middle">
+      <img src="docs/readme/equipe/william-area.svg" alt="Front-end e mapas"><br>
+      Desenvolveu a interface do chat e do catálogo, os filtros de busca e os cartões das clínicas. Integrou o mapa ao botão <strong>Como chegar</strong> para exibir a rota, a distância e o tempo estimado de viagem.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <a href="https://github.com/Setanta01"><img src="docs/readme/equipe/leo.svg" width="90" alt="Foto de Leo"><br><strong>Leo</strong></a>
+    </td>
+    <td valign="middle">
+      <img src="docs/readme/equipe/leo-area.svg" alt="Back-end e OpenRouter"><br>
+      Implementou no servidor os serviços de avaliação das respostas e das visitas às clínicas. Integrou a API do <strong>OpenRouter</strong> ao chat e tratou as respostas e falhas do provedor.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <a href="https://github.com/vitincmf"><img src="docs/readme/equipe/victor.svg" width="90" alt="Foto de Victor"><br><strong>Victor</strong></a>
+    </td>
+    <td valign="middle">
+      <img src="docs/readme/equipe/victor-area.svg" alt="IA local com Qwen e Ollama"><br>
+      Configurou o <strong>Qwen 3</strong> para rodar localmente com o <strong>Ollama</strong>. Ajustou o envio do contexto da conversa ao modelo e testou as perguntas de esclarecimento e as sugestões de especialidade.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <a href="https://github.com/o0-James-0o"><img src="docs/readme/equipe/james.svg" width="90" alt="Foto de James"><br><strong>James</strong></a>
+    </td>
+    <td valign="middle">
+      <img src="docs/readme/equipe/james-area.svg" alt="RAG e catálogo de clínicas"><br>
+      Estruturou a recuperação de documentos do catálogo com <strong>RAG</strong>. Implementou a indexação dos dados e a busca por texto e similaridade vetorial, limitada às clínicas selecionadas pelos filtros SQL.
+    </td>
+  </tr>
+</table>
 
 ---
 

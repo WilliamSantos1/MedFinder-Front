@@ -155,7 +155,6 @@ describe('Geolocalização temporária e Haversine', () => {
       )
     ).rows;
     for (const { table_name } of tables) {
-      // Names come only from PostgreSQL metadata, never user input.
       const rows = await db.query(`SELECT row_to_json(t) FROM "${table_name}" t`);
       expect(JSON.stringify(rows)).not.toMatch(/57\.123456|99\.898989|ardência ao urinar/);
     }

@@ -36,22 +36,6 @@ type Rule = {
   patterns: WeightedPattern[];
 };
 
-/**
- * Patient-facing routing vocabulary.
- *
- * This is deliberately a NAVIGATION taxonomy, not a diagnosis table.
- * Patterns describe body systems, already-known conditions and common
- * complaint vocabulary that can point to a reasonable first specialty.
- *
- * Emergency rules run before this module.
- *
- * High-confidence matches are resolved locally (fast path).
- * Overlapping/weak matches are sent as a short list to the configured LLM.
- *
- * If neither path resolves, Clínica Médica or Pediatria remains the
- * broad entry point so a recognizable health complaint never ends
- * in the old "não consegui validar" dead-end.
- */
 const rules: Rule[] = [
   {
     id: 'oftalmologia',
@@ -821,8 +805,6 @@ const healthConcepts =
 const careVerbs =
   /\b(estou com|estou sentindo|sinto|tenho|apareceu|comecou|ficou|esta doendo|esta inchado|esta inchada|meu filho|minha filha|meu pai|minha mae|meu marido|minha esposa|onde devo levar|qual especialista|qual medico|que medico|quem devo procurar)\b/;
 
-// "Sintomas suspeitos", an age and a body part do not establish a symptom.
-// Preserve unusual descriptions for the model instead of requiring a dictionary hit.
 export function needsMainSymptom(messages: string[]) {
   const text = normalize(messages.join(' '));
   const specific = text.replace(/\bsintomas?\b/g, ' ');
@@ -885,9 +867,6 @@ function scoreRules(
     }
   }
 
-  // Supplement, do not replace, the existing clinical router with anatomical and
-  // symptom synonyms. Take the strongest evidence per specialty; repeating body
-  // words must not accumulate into a false high-confidence referral.
   const supplement = new Map<string, { score: number; reasons: string[] }>();
   const mentionsSymptom = /\b(?:dor|dores|doendo|doi|sinto|sentindo|tenho|esta com|esta sentindo|sente|lesao|machuquei|pancada|trauma|problema|queixa|sintoma)\b/.test(text);
   for (const hit of vocabularyMatches(text)) {
@@ -903,16 +882,10 @@ function scoreRules(
     if (!current || addition.score > current.score) scored.set(id, addition);
   }
 
-  // Visible lesions together with a cutaneous site are more specific than
-  // pain in that anatomical region. Preserve exclusions from the casebook.
   if (visibleSkinChanges(text)) {
     scored.set('dermatologia', { score: 32, reasons: ['alterações visíveis na pele'] });
   }
 
-  // Evidence-based scenario combinations are weighted after broad lexical
-  // recognition. A mechanism+impairment combination can override a misleading
-  // organ word (e.g. "unha" must not turn a crushed finger into Dermatologia).
-  // These are navigation hints, not identified medical diagnoses.
   for (const scenario of matchClinicalCases(text, patient)) {
     for (const id of scenario.exclude ?? []) scored.delete(id);
     for (const referral of scenario.referrals) {
@@ -928,9 +901,6 @@ function scoreRules(
     }
   }
 
-  // Cross-system locations must never become a specific high-confidence
-  // referral from an anatomical word alone. Keep clear mechanism/system
-  // combinations (casebook above) but remove unsupported specialty anchors.
   const anatomy = assessAnatomicalDifferential(text);
   if (anatomy.unresolved) {
     const unsafeAnchors: Record<string, readonly string[]> = {
@@ -1054,8 +1024,6 @@ export function routeComplaint(
     healthConcepts.test(text) ||
     careVerbs.test(text);
 
-  // Excluded symptoms ("sem febre", "não tenho tosse") must not become
-  // positive evidence for ENT/Pneumology/etc. Safety still sees the RAW text.
   const positive = positiveEvidenceText(currentEvidence ?? messages.map(normalize).join('\n'));
   const candidates = rankWholePresentation(scoreRules(positive, patient), positive, patient);
 
@@ -1080,13 +1048,6 @@ export function routeComplaint(
     };
   }
 
-  /*
-   * If a relationship suggests a child but the patient's age is
-   * genuinely unknown, ask only age when the complaint is general/weak.
-   *
-   * A strong organ-specific route (eye, ear, etc.) can still be used
-   * without assuming that "filho/filha" means a minor.
-   */
   if (
     patient.needsAge &&
     (
@@ -1111,9 +1072,6 @@ export function routeComplaint(
     };
   }
 
-  // A pubic/inguinal, axillary, flank or jaw complaint without mechanism
-  // or associated evidence needs a discriminating question, not a forced
-  // urologic, dermatologic, or other organ-based specialty.
   if (healthComplaint && assessAnatomicalDifferential(positive).unresolved) {
     return {
       candidates: candidates.slice(0, 5),
@@ -1127,13 +1085,6 @@ export function routeComplaint(
     };
   }
 
-  /*
-   * Generic localizable symptoms need the body location before we
-   * choose a specialty.
-   *
-   * This is the only common first-round clarification; we do not
-   * require duration/pattern as a form.
-   */
   if (
     healthComplaint &&
     locationNeededSymptoms.test(
@@ -1211,10 +1162,6 @@ export function routeComplaint(
     };
   }
 
-  /*
-   * General systemic symptoms have a broad, sensible entry point.
-   * Asking "where?" for fever or fatigue would be pointless and slower.
-   */
   if (
     healthComplaint &&
     nonLocalizedGeneral.test(text)
@@ -1245,13 +1192,6 @@ export function routeComplaint(
     };
   }
 
-  /*
-   * A recognizable health request with no lexical specialty match
-   * gets one semantic attempt against the active taxonomy.
-   *
-   * ChatService still guarantees Clínica Médica/Pediatria if the
-   * model is unavailable or cannot resolve a valid specialty.
-   */
   if (healthComplaint) {
     return {
       candidates: [],
@@ -1272,11 +1212,6 @@ export function routeComplaint(
     };
   }
 
-  /*
-   * Text without a health signal is not forced through the model.
-   * This avoids mapping unrelated conversation to a medical specialty
-   * and is faster than an unnecessary semantic call.
-   */
   return {
     candidates: [],
 

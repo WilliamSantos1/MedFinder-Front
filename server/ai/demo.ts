@@ -4,7 +4,6 @@ import { routeComplaint } from '../domain/specialty-routing.js';
 import { patientProfile } from '../domain/patient.js';
 import { EMBEDDING_DIMENSIONS, type AIProvider } from './provider.js';
 
-// Offline deterministic adapter used by tests/demo. It never represents clinical inference.
 export const demoProvider: AIProvider = {
   mode: 'demo',
   embeddingDimensions: EMBEDDING_DIMENSIONS,
@@ -33,7 +32,6 @@ export const demoProvider: AIProvider = {
       routing.fallbackId,
     ].find((id) => allowed.has(id));
 
-    // Tiny semantic fallbacks for ambiguous demo-only examples.
     const text = normalize(messages.join(' '));
     const semanticId =
       /\b(tontura|vertigem)\b/.test(text) && allowed.has('neurologia')

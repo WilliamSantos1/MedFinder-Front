@@ -28,14 +28,10 @@ export function ChatPanel(props: CareFilterProps) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
   const latestFilters = useRef({ city: props.city, insurance: props.insurance });
-  // Only automatically applied chat filters reset on a clearly new patient.
-  // A manually selected global filter remains the user's choice.
   const chatAppliedInsurance = useRef<string | null>(null);
   useEffect(() => {
     latestFilters.current = { city: props.city, insurance: props.insurance };
   }, [props.city, props.insurance]);
-  // The API can issue a local emergency response without sending data to the AI.
-  // It enforces consent before any request reaches the external provider.
   const ready = Boolean(props.catalog);
   const lastAttempt = messages.findLast(
     (item) => item.role === 'assistant' && item.response.processing?.inference !== 'skipped',
@@ -54,7 +50,6 @@ export function ChatPanel(props: CareFilterProps) {
     if (!area || !messages.length) return;
     const last = area.lastElementChild;
     area.scrollTop = area.scrollHeight;
-    // A long list of clinics should open at the answer, not its last card.
     if (!pending && last && last.clientHeight > area.clientHeight) {
       area.scrollTop += last.getBoundingClientRect().top - area.getBoundingClientRect().top - 12;
     }
@@ -93,13 +88,9 @@ export function ChatPanel(props: CareFilterProps) {
       response.mode !== 'safety' &&
       response.status !== 'needs_information'
     ) {
-      // A written plan/city and the visible selectors represent the same resolved filters.
-      // Preserve any manual filter edit made while the response was pending.
+      // O usuário pode ter alterado os filtros enquanto aguardava a resposta.
       if (latestFilters.current.city === props.city) props.onCityChange(response.context.city);
       if (latestFilters.current.insurance === props.insurance) {
-        // The chat owns a filter only if it actually changed the chosen plan.
-        // Merely echoing a manually selected filter does not turn it into a
-        // chat-originated filter that gets cleared on the next patient.
         const resolved = response.context.insurance;
         if (resolved !== insuranceForRequest) chatAppliedInsurance.current = resolved || null;
         else if (chatAppliedInsurance.current !== resolved) chatAppliedInsurance.current = null;

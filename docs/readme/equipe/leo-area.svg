@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="28" viewBox="0 0 232 28">
+<title>Back-end e OpenRouter</title>
+<defs><clipPath id="line"><rect width="232" height="28"><animate attributeName="width" values="0;10;21;32;43;54;64;75;86;97;108;118;129;140;151;162;172;183;194;205;216;227" calcMode="discrete" dur="1.6s" repeatCount="1"/></rect></clipPath></defs>
+<text x="0" y="20" textLength="227" lengthAdjust="spacingAndGlyphs" clip-path="url(#line)" font-size="17" font-family="monospace" font-weight="bold" fill="#16947d">Back-end e OpenRouter</text>
+</svg>

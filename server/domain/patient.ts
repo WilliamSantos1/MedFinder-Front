@@ -333,10 +333,6 @@ export const patientRelationship = (
   relativeMatch(message)
     ?.relationship ?? null;
 
-/**
- * Coarse conversation subject used only to separate clinical episodes.
- * No name, birth date, identifier or free-text profile is retained.
- */
 export function explicitPatientSubject(
   message: string,
 ): PatientSubject | null {
@@ -348,8 +344,6 @@ export function explicitPatientSubject(
   if (relation)
     return relation.subject;
 
-  // Pronouns without an explicit relation are continuation markers,
-  // not a new patient.
   if (
     /\b(?:ele|ela|eles|elas)\b/.test(text) &&
     !directSelf.test(text)
@@ -383,10 +377,6 @@ export function patientSubject(
 
   const text = normalize(message);
 
-  // Only when looking backwards for an episode anchor do unqualified
-  // health complaints default to the speaker.
-  // Current short follow-ups without an explicit subject keep the
-  // previous patient instead of accidentally switching to "self".
   if (
     (healthSignal.test(text) || hasVocabularyHealthTerm(text)) &&
     !/\b(?:ele|ela|eles|elas)\b/.test(text)
@@ -414,10 +404,6 @@ export function explicitDifferentPerson(
   );
 }
 
-/**
- * Read age of the patient, not the caregiver.
- * No name or birth date is needed or retained.
- */
 export function patientProfile(
   messages: string[],
   answeringAge = false,
@@ -456,8 +442,6 @@ export function patientProfile(
         relation.relationship;
     }
 
-    // Ignore age mentioned before the patient and first-person
-    // caregiver clauses after it.
     const patientText =
       relation
         ? text.slice(relation.end)
@@ -485,7 +469,6 @@ export function patientProfile(
           segment,
         );
 
-      // Only the current answer can update an already scoped profile.
       if (remembered && index < messages.length - 1) continue;
       if (
         /\b(adult[ao]|idos[ao])\b/.test(
@@ -511,7 +494,6 @@ export function patientProfile(
             match.index,
           );
 
-        // "Coceira há 5 anos" is symptom duration, not age.
         if (
           /\b(?:ha|desde(?: os| as)?|durante|faz|por|comecou a|quando tinha|duracao de|nos ultimos?|ultimos?|com duracao de|a|fazem)\s*(?:mais de |cerca de )?$/.test(before) ||
           /\b(?:de dor|de sintomas?|de molestias?|de desconforto)\b/.test(segment.slice(match.index! + match[0].length, match.index! + match[0].length + 28)) ||
@@ -528,7 +510,6 @@ export function patientProfile(
           );
 
         const shortAnswer = answeringAge && index === messages.length - 1;
-        // "tem dois dias" after an onset question does not make an adult a baby.
         if (!unit.startsWith('ano') && !shortAnswer && !relation &&
             !/\b(?:de idade|de vida)\b/.test(segment) &&
             !/\b(?:ele|ela|eu) (?:tem|tenho)\s*$/.test(before) &&
@@ -571,7 +552,7 @@ export function patientProfile(
     }
 
     if (answeringAge && index === messages.length - 1) {
-      // A bare number is an age only immediately after an age question.
+      // Um número isolado só indica idade logo após a pergunta correspondente.
       const bare = text.match(new RegExp(
         '^(?:(?:ele |ela )?tem |(?:ele |ela )?esta com |idade (?:de )?)?(' +
           numberPattern + ')(?=[;!]|[,.](?!\\d)|$| e (?:a |o |comecou|esta |sente ))',

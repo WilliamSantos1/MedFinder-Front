@@ -115,8 +115,6 @@ describe('Catálogo real independente de provedores de diretório', () => {
           coordinatesSourceUrl: clinic.coordinatesSourceUrl,
         });
       } else {
-        // New catalog entries do not get invented coordinates; proximity stays unavailable
-        // until an operator verifies the exact unit point and records its source.
         expect(clinic.latitude).toBeNull();
         expect(clinic.longitude).toBeNull();
       }

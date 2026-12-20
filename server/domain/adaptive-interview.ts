@@ -11,11 +11,6 @@ export function growthConcern(messages: string[]) {
   return /\b(?:baixa estatura|nao (?:esta )?cresce(?:ndo)?|parou de crescer|crescimento (?:lento|atrasado)|atraso (?:no|de) crescimento|muito baix[oa] para a idade)\b/.test(normalize(messages.join(' ')));
 }
 
-/**
- * Conservative, domain-aware intake. This does not diagnose or exclude a condition.
- * Emergency detection must run before this function. Questions are deterministic,
- * bounded by the existing three-round chat context, and never generated freely.
- */
 export function adaptiveIntakeTopics(
   messages: string[],
   previous?: Care,
@@ -54,7 +49,6 @@ export function adaptiveIntakeTopics(
   } else if (localDiscomfort && !assessment.known.has('location') && !vagueGeneral && !crossSystemSite) {
     desired = ['location'];
   } else if (digestive) {
-    // Ask onset and associated warning signs before considering routine referral.
     desired = ['onset_duration', 'associated_symptoms'];
   } else if (crossSystemSite) {
     desired = ['onset_duration', 'associated_symptoms', 'trigger'];
@@ -75,8 +69,6 @@ export function adaptiveIntakeTopics(
     /^(?:nao|nenhum|nenhuma|nada|nao tenho|nao sinto|nenhum outro sintoma)[.! ]*$/.test(shortAnswer)
   ) known.add('associated_symptoms');
 
-  // Do not repeat answered topics; ask one extra discriminating question only
-  // when it would materially change the initial care destination.
   for (const answered of previous?.answeredTopics ?? []) known.add(answered);
   if (!growthConcern(messages) && known.has('onset_duration') && known.has('associated_symptoms') &&
       (!crossSystemSite || known.has('trigger'))) return [];

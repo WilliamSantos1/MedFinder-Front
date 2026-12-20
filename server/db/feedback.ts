@@ -40,8 +40,7 @@ export class FeedbackRepository {
   }
 
   async save(input: FeedbackRequest): Promise<boolean> {
-    // The receipt is a capability: clients cannot forge metadata or vote on arbitrary response IDs.
-    // Only metadata is stored; there is no chat body, location, prompt or answer here.
+    // O comprovante vincula o voto à resposta sem armazenar o texto da conversa.
     const comment =
       input.rating === 'negative' && input.comment
         ? redactIdentifiers(input.comment).slice(0, 500)
@@ -68,7 +67,6 @@ export class FeedbackRepository {
   }
 
   async saveVisit(input: VisitFeedbackRequest): Promise<boolean> {
-    // Só aceita clínicas que aquela resposta realmente indicou e comprovantes ainda válidos.
     const comment = input.comment ? redactIdentifiers(input.comment).slice(0, 500) : null;
     const result = await this.db.query(
       `INSERT INTO clinic_visit_feedback(response_id,clinic_id,rating,comment)

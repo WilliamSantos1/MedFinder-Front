@@ -225,8 +225,6 @@ describe('Validação e proteção das APIs', () => {
     const provider = { ...demoProvider, mode: 'openai' as const, generate: vi.fn(), embed: vi.fn() };
     const connected = await buildApp(config, db, provider);
     try {
-      // The semantic model is used on the first clinical message;
-      // consent is required before any data reaches the external provider.
       const firstWithoutConsent = await connected.inject({
         method: 'POST',
         url: '/api/chat',

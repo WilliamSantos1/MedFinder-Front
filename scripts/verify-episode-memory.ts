@@ -6,8 +6,6 @@ import { migrate } from '../server/db/migrations.js';
 import { loadPublicCatalog } from '../server/services/public-catalog.js';
 import { chatResponseSchema, type ChatContext } from '../shared/contracts.js';
 
-// Use an isolated catalog and synthetic messages. Never connect to the user's
-// database or to a paid provider, even if a project .env is present.
 const config = readConfig({
   NODE_ENV: 'test',
   DATA_DIR: 'memory://',
@@ -178,8 +176,6 @@ try {
       await adult('Meu filho está com dor nas costas');
       await adult('25 anos');
       let complete = await adult('Desde ontem após carregar peso, sem outros sintomas.');
-      // The real model may reasonably ask about functional impact or recurrence.
-      // The initial answers must not be requested again, and a fourth round is forbidden.
       if (complete.status === 'needs_information') {
         const missing = complete.context?.care?.questions;
         assert.ok(

@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { idSchema, type ChatResponse } from '../../../shared/contracts';
 
 const KEY = 'medfinder.followup.v1';
-export const MIN_ABSENCE_MS = 5 * 1000; // quanto tempo fora conta como "voltou depois de um tempo"
-const MAX_AGE_MS = 6 * 24 * 60 * 60 * 1000; // o comprovante do servidor expira em 7 dias
+export const MIN_ABSENCE_MS = 5 * 1000;
+const MAX_AGE_MS = 6 * 24 * 60 * 60 * 1000; // O comprovante expira no servidor em sete dias.
 const MAX_ITEMS = 5;
 
 const itemSchema = z.object({
@@ -41,11 +41,10 @@ function write(state: State) {
     if (state.items.length) localStorage.setItem(KEY, JSON.stringify(state));
     else localStorage.removeItem(KEY);
   } catch {
-    // Armazenamento indisponível (modo privado, cota): o recurso apenas deixa de funcionar.
+    // O navegador pode bloquear o armazenamento local.
   }
 }
 
-/** Chamado quando o chat indica clínicas. Só então algo é gravado no navegador. */
 export function rememberRecommendation(response: ChatResponse) {
   if (!response.feedback || !response.clinics.length) return;
   if (response.urgency === 'emergency' || response.urgency === 'prompt') return;
@@ -59,7 +58,6 @@ export function rememberRecommendation(response: ChatResponse) {
   write({ lastSeen: Date.now(), items: [item, ...state.items].slice(0, MAX_ITEMS) });
 }
 
-/** Atualiza "visto por último" somente se houver indicações aguardando retorno. */
 export function touchLastSeen() {
   const state = read();
   if (state.items.length) write({ ...state, lastSeen: Date.now() });

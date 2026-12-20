@@ -45,7 +45,6 @@ const migrations = [
   },
   {
     version: 3,
-    // Preserve old records for audit, but never serve a disconnected API snapshot.
     sql: `UPDATE clinics SET data=jsonb_set(data,'{active}','false'::jsonb)
       WHERE data->>'provenance'='docplanner';
       CREATE TABLE catalog_collections (
@@ -56,14 +55,12 @@ const migrations = [
   },
   {
     version: 4,
-    // Preserve existing 1536-dimensional vectors while supporting local models.
-    // Retrieval materializes the matching model before comparing dimensions.
+    // Preserva os vetores já indexados ao aceitar modelos de dimensões diferentes.
     sql: 'ALTER TABLE chunks ALTER COLUMN embedding TYPE vector USING embedding::vector;',
   },
 ];
 
 export async function migrate(db: Database) {
-  // Only an operator runs migrations in production; one startup process locally.
   await db.exec(
     'CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())',
   );

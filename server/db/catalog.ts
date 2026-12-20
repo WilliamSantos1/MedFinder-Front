@@ -98,10 +98,8 @@ export class CatalogRepository {
         clinicIds ?? null,
       ],
     );
-    // Small curated MVP catalog: filter in SQL, compute/sort ALL candidates, then paginate.
     const items = rows.map(({ data, latitude, longitude, details }) => ({
       ...data,
-      // Backward compatibility for operator/manual rows created before 2.4.
       professionals: (data.professionals ?? []).filter(
         (professional) => !ids.length || ids.includes(professional.specialtyId),
       ),
@@ -208,8 +206,6 @@ export class CatalogRepository {
     return {
       cities: [...new Set(rows.map(({ data }) => data.city))].sort(),
       insurances: [...new Set(rows.flatMap(({ data }) => data.insurances))].sort(),
-      // Public filters show only specialties that have at least one visible clinic. The full CFM
-      // taxonomy remains resolvable by the care-navigation engine and direct specialty requests.
       specialties: coveredSpecialties,
       demoData: rows.some(({ data }) => data.isDemo),
       total: rows.length,

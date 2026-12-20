@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, readFile, writeFile, cp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { parseEnv } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createOllamaProvider } from '../server/ai/ollama.js';
@@ -202,8 +203,21 @@ describe('Preparação automática do .env local', () => {
   it('cria sem chave, preserva configuração anterior e não sobrescreve configuração Ollama', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'medfinder-config-'));
     try {
-      await cp('.env.ollama.example', join(directory, '.env.ollama.example'));
       expect(await prepareOllamaConfig(directory)).toEqual({ created: true, backup: null });
+      const generated = parseEnv(await readFile(join(directory, '.env'), 'utf8'));
+      expect(Object.keys(generated).sort()).toEqual([
+        'AI_MAX_CONCURRENCY',
+        'AI_PROVIDER',
+        'AUTO_SEED',
+      ]);
+      expect(readConfig(generated)).toMatchObject({
+        AI_PROVIDER: 'ollama',
+        OLLAMA_MODEL: 'qwen3:1.7b',
+        OLLAMA_EMBEDDING_MODEL: 'bge-m3',
+        DATA_DIR: './.data/ollama',
+        AUTO_SEED: false,
+        AI_MAX_CONCURRENCY: 1,
+      });
       await writeFile(join(directory, '.env'), 'AI_PROVIDER=openai\nOPENAI_API_KEY=fake-secret\n');
       const result = await prepareOllamaConfig(directory);
       expect(await readFile(join(directory, result.backup!), 'utf8')).toContain('fake-secret');

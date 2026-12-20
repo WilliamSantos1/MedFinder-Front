@@ -124,7 +124,6 @@ describe('Esclarecimento enxuto e navegação híbrida', () => {
     expect(generate).not.toHaveBeenCalled();
 
     const second = await chat('8 anos', [message], first.context);
-    // Knowing age alone does not answer how long the fever has lasted.
     expect(second).toMatchObject({ status: 'needs_information', specialty: null });
     expect(second.context?.care?.answeredTopics).toContain('age_group');
     expect(second.questions.join(' ')).toMatch(/quanto tempo|começou/i);

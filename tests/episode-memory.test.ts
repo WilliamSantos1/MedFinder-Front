@@ -24,7 +24,6 @@ beforeAll(async () => {
   semantic = await buildApp(config, db, { ...demoProvider, mode: 'ollama', generate });
 });
 beforeEach(() => {
-  // Deliberately premature choice: the model cannot bypass missing information.
   generate.mockReset().mockResolvedValue({
     urgency: 'routine',
     specialty: { name: 'Ortopedia e Traumatologia' },

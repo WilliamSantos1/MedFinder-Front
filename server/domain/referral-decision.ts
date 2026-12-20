@@ -4,8 +4,6 @@ import type { ComplaintRouting } from './specialty-routing.js';
 import { broadFallbackId } from './specialty-routing.js';
 import { isSupportedReferral } from './referral-validation.js';
 
-/** Same evidence for the prompt shortlist and the final choice. Scores rank
- * candidates, they are not probabilities. Never resolve a tie by list order. */
 export function preferredSpecialtyId(routing: ComplaintRouting, patient: PatientProfile) {
   const [first, second] = routing.candidates;
   if (
@@ -29,7 +27,6 @@ export function hasDiscriminatingDetails(
   routing: ComplaintRouting,
   answered: ReadonlySet<ClarificationTopic>,
 ) {
-  // A combination can be sufficient despite an uncertain cause or start date.
   return (
     (routing.candidates[0]?.score ?? 0) >= 23 ||
     ((answered.has('onset_duration') || answered.has('trigger')) &&

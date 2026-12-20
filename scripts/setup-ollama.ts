@@ -18,7 +18,6 @@ try {
     ['--import', 'tsx', 'scripts/manage.ts', 'setup-ollama', ...process.argv.slice(2)],
     {
       stdio: 'inherit',
-      // Explicit mode prevents an inherited OpenAI setting from enabling a paid request.
       env: { ...process.env, AI_PROVIDER: 'ollama' },
     },
   );

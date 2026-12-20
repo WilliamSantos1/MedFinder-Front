@@ -262,12 +262,10 @@ describe('Regressão crítica da entrevista contextual', () => {
       second.clinics.map((clinic) => clinic.id),
     ).toContain('public-cti');
 
-    // Preserva as clínicas originalmente apresentadas.
     const originalIds = second.clinics.map(
       (clinic) => clinic.id,
     );
 
-    // Primeiro filtro: CAFAZ.
     const third = await send(
       'Quais destas clínicas atendem pelo CAFAZ?',
       [initial, detail],
@@ -278,33 +276,26 @@ describe('Regressão crítica da entrevista contextual', () => {
       third.clinics.map((clinic) => clinic.id),
     ).toEqual(['public-cti']);
 
-    // A memória deve manter a seleção original.
     expect(
       third.context?.catalog?.selectionIds,
     ).toEqual(originalIds);
 
-    // O último resultado filtrado contém somente a CTI.
     expect(
       third.context?.catalog?.resultIds,
     ).toEqual(['public-cti']);
 
-    // Remove o filtro de convênio.
     const fourth = await send(
       'Dessas clínicas, pesquise sem filtro de convênio',
       [initial, detail],
       third.context,
     );
 
-    // O filtro de plano deve ser limpo.
     expect(fourth.context?.insurance).toBe('');
 
-    // A lista original não pode ser perdida.
     expect(
       fourth.context?.catalog?.selectionIds,
     ).toEqual(originalIds);
 
-    // A remoção do filtro deve recuperar exatamente
-    // as clínicas originais, sem inserir outras.
     expect(
       fourth.clinics.map((clinic) => clinic.id).sort(),
     ).toEqual([...originalIds].sort());

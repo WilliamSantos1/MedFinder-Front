@@ -1,5 +1,3 @@
-// Purely conversational turns do not change the patient, even if they name a relative.
-// Match the entire question. A new symptom after a greeting must still go through triage.
 function plain(message: string) {
   return message
     .normalize('NFD')

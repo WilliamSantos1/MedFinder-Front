@@ -190,8 +190,6 @@ describe('Interpretação, esclarecimento e continuidade de convênios', () => {
       expect(first.status).toBe('needs_information');
       const second = await chat('CAFAZ', { history: [message], context: first.context });
       expect(second.intent).toBe('care_navigation');
-      // Resolving a plan is not enough to choose a medical specialty: ask for
-      // additional clinical details before consulting the clinic catalog.
       expect(second.status).toBe('needs_information');
       expect(second.context?.insurance).toBe('CAFAZ');
       const third = await chat('Começou ontem após correr, sem outros sintomas.', {

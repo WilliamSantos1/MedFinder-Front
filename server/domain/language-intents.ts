@@ -1,10 +1,6 @@
 
 import { normalize } from './text.js';
 
-/**
- * Portuguese variants for catalog requests.
- * A verb alone is not proof of an insurance request.
- */
 const insuranceNoun =
   /\b(?:convenios?|planos?(?: de saude)?|operadora(?:s)?|carteirinha|cobertura|rede credenciada|rede referenciada|plano particular|seguro saude|seguradora de saude)\b/;
 
@@ -14,12 +10,6 @@ const coverageVerb =
 const coverageQuestion =
   /\b(?:quais?\s+(?:planos?|convenios?|operadoras?)|qual\s+(?:plano|convenio|operadora)|pelo\s+(?:plano|convenio)|pela\s+(?:operadora|carteirinha)|no\s+(?:plano|convenio)|com\s+(?:o\s+)?(?:plano|convenio)|atendimento\s+(?:pelo|pela)\s+plano)\b/;
 
-/**
- * References to clinics already displayed.
- * "Dessas", "destas", "nessas", etc. must preserve
- * the previous clinic IDs instead of searching
- * the entire catalog again.
- */
 const clinicReference =
   /\b(?:dessas?|desses?|destas?|destes?|nessas?|nesses?|nestas?|nestes?|delas?|deles|daquelas?|daqueles?|as\s+(?:tres|3)\s+(?:clinicas|opcoes)|(?:qual|quais)\s+das\s+clinicas|entre\s+as\s+clinicas|dentre\s+as\s+clinicas|essas?\s+(?:clinicas|opcoes|unidades)|as\s+(?:clinicas|opcoes)\s+que\s+(?:voce\s+)?(?:indicou|mostrou)|qual\s+era\s+a\s+clinica|entre\s+(?:essas?|aquelas?|as\s+(?:tres|3))|dentre\s+(?:essas?|aquelas?)|(?:entre|dentre)\s+(?:as\s+)?(?:opcoes|alternativas|clinicas|unidades)(?:\s+(?:anteriores|indicadas|mostradas))?|da\s+lista|dessa\s+lista|que\s+(?:voce\s+)?(?:indicou|mostrou|listou|sugeriu|apresentou)|mencionad[ao]s?\s+antes|citad[ao]s?\s+antes|opcoes\s+anteriores|clinicas\s+anteriores|das\s+opcoes\s+anteriores|mesmas\s+clinicas)\b/;
 
@@ -35,10 +25,6 @@ const catalogInformation =
 const proximity =
   /\b(?:proxim\w*|perto|distanci\w*|mais perto|mais proxima|mais proximo|pertinho|redondezas|nos arredores|perto daqui|aqui perto|mais proximo de mim|perto de onde estou)\b/;
 
-/**
- * A patient can ask for the specialty without
- * asking for a clinic list.
- */
 export const requestsSpecialtyWithoutClinics = (message: string) => {
   const text = normalize(message);
 
@@ -48,19 +34,9 @@ export const requestsSpecialtyWithoutClinics = (message: string) => {
   );
 };
 
-/**
- * Questions about WHICH specialty a patient's symptoms
- * warrant are care navigation, not requests for the
- * name/address/specialties of an establishment.
- *
- * These are intentionally independent of the finite
- * body-part symptom vocabulary.
- */
 export const requestsClinicalSpecialty = (message: string) => {
   const text = normalize(message);
 
-  // Explicit correction:
-  // "não quero clínicas, só quero saber a especialidade".
   if (
     /\b(?:nao (?:quero|preciso|procuro)|nenhuma|sem) clinicas?\b/.test(text) &&
     /\b(?:especialidade|especialista|medico|profissional|sintoma|dor|atendimento)\b/.test(text)
@@ -68,9 +44,6 @@ export const requestsClinicalSpecialty = (message: string) => {
     return true;
   }
 
-  // When a named establishment is the subject,
-  // "qual especialidade ela atende?" is a factual
-  // catalog question, not clinical navigation.
   if (
     !/\b(?:nao (?:quero|preciso|procuro)|nenhuma|sem) clinicas?\b/.test(text) &&
     /\b(?:clinica|hospital|unidade)\s+[a-z0-9][a-z0-9-]*/.test(text) &&
@@ -79,8 +52,6 @@ export const requestsClinicalSpecialty = (message: string) => {
     return false;
   }
 
-  // An explicit clinic-information request
-  // still belongs to the catalog.
   if (
     /\b(?:dessas?|destas?|nessas?|nestas?) clinicas?\b/.test(text) ||
     /\b(?:qual|quais|que) (?:a |as |os )?especialidades? (?:a |as |estas |essas |dessa |desta )?clinicas?\b/.test(text)
@@ -126,8 +97,6 @@ export const hasInsuranceNoun = (message: string) =>
   insuranceNoun.test(normalize(message));
 
 export const referencesPreviousClinics = (message: string) => {
-  // "Além desses desconfortos" refers to symptoms. Keep an actual
-  // reference such as "dessas clínicas" elsewhere in the same message.
   const text = normalize(message).replace(
     /\b(?:d|n)(?:ess|est|aquel)[ae]s?\s+(?:desconfortos?|sintomas?|sinais|manchas?|bolinhas?|dor(?:es)?|inchacos?|regioes|regiao|locais|partes?|dias?|semanas?|meses)\b/g,
     ' ',
@@ -157,13 +126,6 @@ export const requestsEntireCatalog = (message: string) =>
     normalize(message),
   );
 
-/**
- * Explicitly clearing a previous insurance is
- * a filter operation, not a question about whether
- * the named clinic accepts that insurer.
- *
- * Works with any known plan.
- */
 export const clearsInsuranceFilter = (
   message: string,
   mentionsKnownPlan = false,
@@ -207,9 +169,6 @@ export function referencedClinicPosition(
   return null;
 }
 
-/**
- * Distinguish a clinic brand from an insurance name.
- */
 export const explicitlyNamesClinicBrand = (
   message: string,
   plan: string,

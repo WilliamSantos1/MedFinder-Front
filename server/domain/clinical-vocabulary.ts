@@ -1,14 +1,5 @@
 import { normalize } from './text.js';
 
-/**
- * Layperson-friendly recognition vocabulary, NOT a symptom→diagnosis system.
- * Each entry groups anatomical terms and ways of describing a complaint into
- * possible FIRST-REFERRAL specialties. Overlaps remain ambiguous for the LLM.
- * Clinical safety rules and the patient interview run separately.
- *
- * Keep input terms accent-independent: normalize() removes accents.
- * Prefer full phrases for short/ambiguous names (e.g. "pe" = foot).
- */
 export type VocabularyDomain =
   | 'musculoskeletal' | 'ent' | 'digestive' | 'neurologic' | 'skin'
   | 'eye' | 'urinary' | 'gynecologic' | 'respiratory' | 'cardiovascular'
@@ -18,7 +9,6 @@ interface VocabularyGroup {
   domain: VocabularyDomain;
   specialtyId: string;
   terms: readonly string[];
-  /** Conditions and symptoms warrant more weight than anatomy alone. */
   weight: number;
   kind: 'anatomy' | 'symptom';
 }

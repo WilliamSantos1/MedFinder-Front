@@ -3,26 +3,12 @@ import type { PatientProfile } from './patient.js';
 import { positiveEvidenceText } from './negated-evidence.js';
 import { normalize } from './text.js';
 
-/**
- * Curated first-contact navigation SCENARIOS, not diagnoses.
- * The goal is to consider mechanisms, associated findings, duration and age
- * together rather than mapping an anatomical word to an arbitrary specialist.
- *
- * Editorial policy:
- * - score values are relative routing hints, NOT probabilities or risk scores;
- * - a scenario must never state that a disease is present;
- * - urgent evaluation always outranks elective clinic recommendations;
- * - referenced public guidance informs the rules, but these local specialty
- *   rankings are NOT official recommendations from those publishers;
- * - each rule needs testing and eventual clinician review before production.
- */
 export interface CasebookSignal {
   id: string;
   category: string;
   reason: string;
   sourceId: string;
   referrals: readonly { id: string; score: number }[];
-  /** When an *explicit combined pattern* makes a weak lexical route misleading. */
   exclude?: readonly string[];
 }
 
@@ -33,9 +19,7 @@ type CaseDefinition = CasebookSignal & {
   demographic?: Demographic;
 };
 
-/** All terms must occur in positive evidence. Regex input is accent-normalized. */
 const D: readonly CaseDefinition[] = [
-  // MUSCULOSKELETAL / TRAUMATIC: mechanism and impairment override the word "unha".
   { id: 'finger-crush', category: 'trauma', sourceId: 'fingertip',
     reason: 'Esmagamento/prensamento do dedo com sintomas locais: avaliação traumato-ortopédica e, conforme lesão, da mão',
     all: [/\b(?:prensad\w*|imprensad\w*|prensou|imprensou|prensament\w*|imprensament\w*|esmag\w*|prendeu|prendi|entalad\w*|porta fechou|bateu forte)\b/, /\b(?:dedos?|indicador|polegar|unhas?|pontas? dos? dedos?|falange|mao)\b/],
@@ -94,7 +78,6 @@ const D: readonly CaseDefinition[] = [
     all: [/\b(?:aquiles|calcanhar|tendao)\b/, /\b(?:dor|fisgada|treino|corrida|exercicio|incha\w*)\b/],
     referrals: [{ id: 'ortopedia', score: 25 }] },
 
-  // RESPIRATORY / ENT / EYE: avoid making one organ dominate a systemic picture.
   { id: 'acute-respiratory-systemic', category: 'respiratory', sourceId: 'cdc-respiratory', reason: 'Febre ou indisposição junto com sintomas nasais/respiratórios: avaliação inicial do conjunto',
     all: [/\b(?:coriza|nariz (?:entupido|congestionado|escorrendo)|congestao nasal|tosse|dor de garganta|espirr\w*)\b/, /\b(?:febre|calafri\w*|indisposicao|mal estar|cansaco)\b/],
     none: [/\b(?:perda de visao|visao (?:embacada|turva)|fotofobia|dor (?:muito )?(?:forte|intensa) (?:no|nos) olhos?|dor ocular intensa)\b/],
@@ -134,7 +117,6 @@ const D: readonly CaseDefinition[] = [
     all: [/\b(?:tosse|tossindo|tossir)\b/, /\b(?:semanas|meses|persistente|cronica|nao passa)\b/],
     referrals: [{ id: 'pneumologia', score: 27 }, { id: 'clinica-medica', score: 25 }] },
 
-  // DIGESTIVE / ABDOMINAL / PELVIC.
   { id: 'acute-diarrhea', category: 'digestive', sourceId: 'diarrhea', reason: 'Diarreia aguda sem localização de órgão definida: avaliação clínica geral e possível Gastroenterologia',
     all: [/\b(?:diarreia|desinteria|disenteria|dissenteria|fezes liquidas|evacuacoes liquidas|intestino solto)\b/, /\b(?:hoje|ontem|comecou|inicio|repente|aguda|febre|vomito|nausea)\b/],
     referrals: [{ id: 'clinica-medica', score: 29 }, { id: 'gastroenterologia', score: 27 }] },
@@ -156,8 +138,6 @@ const D: readonly CaseDefinition[] = [
   { id: 'upper-abdomen', category: 'digestive', sourceId: 'primary-referral', reason: 'Dor alta do abdome requer avaliação inicial sem presumir órgão ou diagnóstico',
     all: [/\b(?:hipocondrio|epigastrio|parte alta da barriga|parte de cima da barriga|lado direito da barriga)\b/, /\b(?:dor|colica|desconforto|nausea|vomito)\b/],
     referrals: [{ id: 'clinica-medica', score: 27 }, { id: 'gastroenterologia', score: 25 }] },
-  // CROSS-SYSTEM ANATOMY: no single anatomical name (pubis, groin, axilla,
-  // flank) determines its organ of origin. Require independent associated clues.
   { id: 'pubic-after-exertion', category: 'pelvic', sourceId: 'aafp-groin',
     reason: 'Dor na região pubiana após esporte, queda ou esforço pode merecer avaliação musculoesquelética; hérnia e outras causas não estão excluídas',
     all: [/\b(?:pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano|suprapubica|pelve|virilha|inguinal)\b/, /\b(?:dor|fisgada|puxao|desconforto)\b/, /\b(?:corrida|correr|correu|academia|treino|exercicio|esforco|musculacao|pancada|queda)\b/],
@@ -227,7 +207,6 @@ const D: readonly CaseDefinition[] = [
     all: [/\b(?:testiculo|testiculos|bolsa escrotal|escroto)\b/, /\b(?:dor|inchado|inchaco|desconforto)\b/],
     referrals: [{ id: 'urologia', score: 30 }] },
 
-  // CARDIOVASCULAR / NEURO / ENDOCRINE / OTHER SYSTEMS.
   { id: 'palpitations', category: 'cardiac', sourceId: 'primary-referral', reason: 'Palpitação persistente exige avaliar padrão e sintomas associados',
     all: [/\b(?:palpitacao|palpitacoes|coracao acelerado|taquicardia|batimento irregular)\b/],
     referrals: [{ id: 'cardiologia', score: 28 }, { id: 'clinica-medica', score: 25 }] },
@@ -350,7 +329,6 @@ function demographicMatch(which: Demographic | undefined, patient: PatientProfil
   return patient.ageYears >= 65;
 }
 
-/** Deterministic, pre-compiled and bounded: no network calls in the chat hot path. */
 export function matchClinicalCases(evidence: string, patient: PatientProfile): CasebookSignal[] {
   const text = positiveEvidenceText(evidence);
   const skin = visibleSkinChanges(text);
@@ -359,25 +337,15 @@ export function matchClinicalCases(evidence: string, patient: PatientProfile): C
     demographicMatch(scenario.demographic, patient) &&
     scenario.all.every((pattern) => pattern.test(text)) &&
     !(scenario.none?.some((pattern) => pattern.test(text)) ?? false))
-    // The model receives at most four hints: rank higher-evidence and more
-    // discriminating situations first, independent of editorial file order.
     .sort((a, b) => Math.max(...b.referrals.map((ref) => ref.score)) -
         Math.max(...a.referrals.map((ref) => ref.score)) || b.all.length - a.all.length)
     .map(({ id, category, reason, sourceId, referrals, exclude }) => ({ id, category, reason, sourceId, referrals, exclude }));
 }
 
-/**
- * Cross-turn urgent findings should not wait for the model. This is a small,
- * conservative backstop, not an exhaustive emergency detection system.
- * A negative symptom is not positive evidence; raw history stays available
- * in the existing safety code for additional warning-sign rules.
- */
 export function casebookUrgency(messages: string[]): 'emergency' | 'prompt' | null {
   const text = positiveEvidenceText(messages.map(normalize).join('\n'));
   const has = (pattern: RegExp) => pattern.test(text);
-  // NHS pelvic pain / Merck acute abdominal pain: strong pelvic/pubis pain,
-  // especially severe or worsening, must be evaluated before elective routing.
-  // Positive facts can arrive across multiple messages in the SAME patient episode.
+  // Dor pélvica e abdominal: NHS e Manual Merck.
   const pelvicSite = /\b(?:pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano|suprapubica|pelve|pelvica|pelvico|baixo ventre|pe da barriga|virilha|inguinal|perineo)\b/.test(text);
   const pelvicStrong = /\b(?:dor\s+(?:(?:muito|bem|bastante)\s+)?(?:forte|intensa|insuportavel)|dor\s+(?:no|na|do|da|em|sobre|pela|pelo)\s+(?:\w+\s+){0,5}(?:muito\s+forte|forte|intensa|insuportavel)|dor\s+(?:e|esta|ficou)\s+(?:muito\s+)?(?:forte|intensa|insuportavel)|dor\s+excruciante|dor\s+que\s+nao\s+aguento|doendo\s+(?:muito|demais)|piorando\s+(?:rapidamente|muito))\b/.test(text);
   const deniesSevere = /\b(?:nao e|nao esta|nao tenho|nao sinto|sem)\s+(?:uma?\s+)?(?:dor\s+)?(?:muito\s+)?(?:forte|intensa|insuportavel)\b/.test(text);
@@ -386,51 +354,38 @@ export function casebookUrgency(messages: string[]): 'emergency' | 'prompt' | nu
       /\b(?:febre alta|calafrios intensos|tremores de frio|piorando rapidamente)\b/.test(text)) return 'prompt';
   if (pelvicSite && /\b(?:dor|dores|colica|desconforto)\b/.test(text) &&
       /\b(?:desmaio|desmaiou|quase desmaiou|sangramento intenso|abdomen rigido|barriga dura|vomitos persistentes|dificuldade para urinar|nao consigo urinar|nao consegue urinar)\b/.test(text)) return 'prompt';
-  // AAFP acute pelvic pain / NHS pelvic pain: pregnancy-related pelvic pain
-  // requires prompt medical evaluation rather than an elective specialty card.
-  // Severe bleeding or fainting is handled by the separate emergency guard.
+  // Dor pélvica na gestação: AAFP e NHS.
   if (pelvicSite && /\b(?:dor|dores|colica|desconforto)\b/.test(text) &&
       /\b(?:gravida|gestante|gravidez|possivel gravidez|teste de gravidez positivo)\b/.test(text)) return 'prompt';
-  // A painful irreducible groin bulge with vomiting can indicate an acute
-  // surgical problem and should not become a routine surgery appointment.
   if (/\b(?:virilha|inguinal|pubis|pubica|pubico|pubiana|pubiano|suprapubiana|suprapubiano)\b/.test(text) &&
       /\b(?:abaulamento|caroco|calombo|hernia|saliencia)\b/.test(text) &&
       /\b(?:vomit\w*|nao volta|nao reduz|muito dolorido|dor forte|intensa)\b/.test(text)) return 'emergency';
-  // Reference: NHS eyelid problems / eye pain. Red, swollen AND painful
-  // lids or significant eye pain/visual changes merit prompt assessment.
-  // A merely itchy or puffy eyelid without these features is not emergency.
+  // Dor ocular e alterações nas pálpebras: NHS.
   if (has(/\b(?:palpebras?|em volta dos olhos|ao redor dos olhos)\b/) &&
       has(/\b(?:inchad\w*|inchaco|edema)\b/) &&
       has(/\b(?:vermelh\w*|avermelhad\w*|quente|calor local)\b/) &&
       has(/\b(?:dor|doi|doendo|dolorid\w*|sensivel ao toque|febre)\b/)) return 'prompt';
   if (has(/\b(?:olhos?|ocular|visao|vista)\b/) &&
       has(/\b(?:dor (?:muito )?(?:forte|intensa)|dor forte no olho|dor intensa no olho|visao (?:embacada|turva)|fotofobia)\b/)) return 'prompt';
-  // Unilateral leg pain + swelling has a potentially vascular cause.
-  // This should never become routine elective Orthopaedics by keyword.
   if (has(/\b(?:perna|pernas|panturrilha|coxa|membro inferior)\b/) &&
       has(/\b(?:dor|dores|dolorid\w*|doendo|doi)\b/) &&
       has(/\b(?:inchad\w*|inchaco|edema)\b/) &&
       has(/\b(?:unilateral|uma perna|so uma perna|uma das pernas|de um lado|lado esquerdo|lado direito)\b/)) return 'prompt';
-  // Sudden severe testicular pain is time-critical, not an elective urology search.
   if (has(/\b(?:testiculo|testiculos|escroto|bolsa escrotal)\b/) &&
       has(/\bdor\b/) && has(/\b(?:subit\w*|repente|intens\w*|muito forte|insuportavel)\b/)) return 'emergency';
-  // A new acute focal neurological deficit requires emergency assessment.
   if (has(/\b(?:fraqueza (?:subita|de repente) (?:em um lado|no braco|na perna)|boca torta de repente|fala arrastada de repente|dificuldade de falar de repente)\b/)) return 'emergency';
   if (has(/\b(?:dor|inchaco|incha\w*)\b/) &&
       has(/\b(?:dedos?|indicador|polegar|unha|falange|mao)\b/) &&
       has(/\b(?:prensad\w*|imprensad\w*|imprensou|prensou|prendeu|prendi|esmag\w*|prensament\w*|imprensament\w*|esmagament\w*|entalad\w*)\b/) &&
       has(/\b(?:nao consigo (?:mexer|mover|movimentar|dobrar|esticar)|nao consegue (?:mexer|mover|movimentar|dobrar|esticar)|dificuldade (?:de|para) (?:mexer|movimentar|dobrar|esticar)|deformidade|dedo torto|sem sensibilidade)\b/)) return 'prompt';
-  // Worrying acutely inflamed joint: cannot safely classify as routine skin care.
   if (has(/\b(?:joelho|quadril|tornozelo|ombro|cotovelo|punho|articulacao)\b/) &&
       has(/\b(?:inchaco|inchad\w*|edema)\b/) &&
       has(/\b(?:quente|vermelh\w*|calor local)\b/) &&
       has(/\b(?:dor intensa|dor forte|nao consigo movimentar|nao consigo dobrar|dificuldade de movimentar|febre)\b/)) return 'prompt';
-  // Sudden hearing loss must not be kept in an elective ENT list.
   if (has(/\b(?:surdez|perda de audicao|perdi a audicao|perda auditiva|nao consigo ouvir|parei de ouvir|audicao sumiu)\b/) &&
       has(/\b(?:de repente|subit\w*|hoje|ontem|acordei)\b/)) return 'prompt';
   if (has(/\b(?:diarreia|disenteria|desinteria|fezes liquidas)\b/) &&
       has(/\b(?:desidratacao grave|nao consigo beber|nao consegue beber|desmaio|quase desmaio|sangue em grande quantidade nas fezes)\b/)) return 'prompt';
-  // Urinary symptoms + fever and flank pain: consider prompt in-person assessment.
   if (has(/\b(?:febre|calafrios?)\b/) &&
       has(/\b(?:(?:ardencia|dor|ardor) (?:ao|para) urinar|disuria|urina ardendo)\b/) &&
       has(/\b(?:dor (?:na|nas) costas|dor lombar|dor no flanco|dor (?:nos|no) rins?)\b/)) return 'prompt';

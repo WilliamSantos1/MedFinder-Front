@@ -35,7 +35,6 @@ export class Retriever {
         (NOT d.is_demo AND NOT (c.data->>'isDemo')::boolean
           AND d.verified_at BETWEEN now()-interval '365 days' AND now()
           AND (c.data->>'verifiedAt')::timestamptz BETWEEN now()-interval '180 days' AND now()))`;
-    // Missing or incompatible optional indexes must not trigger an embedding request.
     const available = await this.db.query(
       `SELECT d.id FROM clinic_documents d JOIN clinics c ON c.id=d.clinic_id
       WHERE ${eligibility} LIMIT 1`,

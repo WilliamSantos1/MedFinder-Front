@@ -43,7 +43,6 @@ const schema = z.object({
 });
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env) {
-  // A fresh development checkout runs local inference. Demo is opt-in outside tests.
   const provider = env.AI_PROVIDER ?? (env.NODE_ENV === 'test' ? 'demo' : 'ollama');
   const config = schema.parse({
     ...env,

@@ -1,6 +1,5 @@
 import { locationSchema } from '../../shared/contracts.js';
 
-/** Great-circle distance in km. Not a travel route, travel time or medical ranking. */
 export function distanceKm(
   originLat: number,
   originLng: number,

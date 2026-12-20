@@ -28,12 +28,10 @@ export async function readPublicCatalog(path = 'data/clinics.public.json') {
   return publicCatalogSchema.parse(JSON.parse(await readFile(path, 'utf8')));
 }
 
-/** Load a versioned local snapshot. This never crawls websites or renews verification dates. */
 export async function loadPublicCatalog(db: Database, path?: string) {
   const clinics = await readPublicCatalog(path);
   const ids = clinics.map((clinic) => clinic.id);
   await db.transaction(async (tx) => {
-    // Serialize this small maintenance operation, including the first import.
     await tx.exec('LOCK TABLE catalog_collections IN EXCLUSIVE MODE');
     const previous = await tx.query<{ clinic_ids: string[] }>(
       "SELECT clinic_ids FROM catalog_collections WHERE id='bundled-public'",
@@ -54,7 +52,7 @@ export async function loadPublicCatalog(db: Database, path?: string) {
     const previousData = new Map(existing.rows.map((row) => [row.id, row.data]));
     const merged = clinics.map((clinic) => {
       const previous = previousData.get(clinic.id);
-      // Preserve a newer operator verification; loading an older bundle must not roll it back.
+      // Uma importação antiga não pode substituir dados verificados mais recentemente.
       return previous?.latitude != null &&
         previous.longitude != null &&
         previous.coordinatesVerifiedAt &&

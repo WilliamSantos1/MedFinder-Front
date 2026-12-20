@@ -39,7 +39,7 @@ O MedFinder seleciona a especialidade antes da pesquisa de documentos. O SQL fil
 | `OPENROUTER_MODEL` | `openai/gpt-4.1-mini` para conversar em português e gerar JSON estruturado |
 | `OPENROUTER_EMBEDDING_MODEL` | `openai/text-embedding-3-small` para vetores de 1.536 dimensões |
 
-O comando aceita as variáveis do ambiente do servidor e, opcionalmente, lê `.env.openrouter` na raiz do projeto. O arquivo `.env.openrouter.example` serve de modelo. Prefira o pedido oculto no terminal. Se optar por persistir uma chave, mantenha o arquivo privado, fora do Git e de qualquer ZIP que compartilhar. Nunca use o prefixo `VITE_` para credenciais. Ao escolher outros modelos, confira se aceitam o formato estruturado estrito ou a dimensão de vetores indicada.
+O comando aceita as variáveis do ambiente do servidor e, opcionalmente, lê `.env.openrouter` na raiz do projeto. Prefira o pedido oculto no terminal. Se optar por persistir uma chave, mantenha o arquivo privado, fora do Git e de qualquer ZIP que compartilhar. Nunca use o prefixo `VITE_` para credenciais. Ao escolher outros modelos, confira se aceitam o formato estruturado estrito ou a dimensão de vetores indicada.
 
 A interface envia as mensagens ao servidor local. Regras de alerta, consultas diretas de memória e filtros simples do catálogo podem responder localmente. Para chamar o modelo externo, o servidor exige que o pedido traga a autorização marcada. O envio bloqueado preserva o texto para nova tentativa. A caixa pode ser desmarcada a qualquer momento antes de outro envio. Se quiser encerrar o contexto anterior, inicie uma conversa nova.
 

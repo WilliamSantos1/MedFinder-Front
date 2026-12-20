@@ -48,7 +48,6 @@ export const careContextSchema = z
     questionTexts: z.array(z.string().max(700)).max(2).optional(),
     askedTopics: z.array(clarificationTopicSchema).max(clarificationTopicSchema.options.length),
     round: z.number().int().min(1).max(3),
-    // Answers belong to the current clinical episode, never the full chat.
     answeredTopics: z
       .array(clarificationTopicSchema)
       .max(clarificationTopicSchema.options.length)
@@ -66,7 +65,6 @@ export const careContextSchema = z
       .optional(),
   })
   .strict();
-// Ephemeral, returned to this chat only. Never use this data as model instructions.
 export const episodeSchema = z
   .object({
     messages: z.array(z.string().trim().min(1).max(2000)).min(1).max(10),
@@ -100,9 +98,6 @@ export const chatContextSchema = z
       .object({
         scope: z.enum(['all', 'selection']),
         clinicIds: z.array(idSchema).max(6),
-        // Immutable comparison group established by the preceding clinic cards.
-        // 'resultIds' records only the last visible subset after filtering.
-        // Optional to accept contexts created by older installations.
         selectionIds: z.array(idSchema).max(6).optional(),
         resultIds: z.array(idSchema).max(6).optional(),
         awaitingInsurance: z.boolean(),
@@ -191,7 +186,6 @@ export const clinicSchema = clinicFields.superRefine((clinic, ctx) => {
     ctx.addIssue({ code: 'custom', message: 'A verificação não pode estar no futuro.' });
 });
 export type Clinic = z.infer<typeof clinicSchema>;
-// Read DTO: distances belong to the request and are never written to clinics.
 export const clinicResultSchema = clinicFields.extend({
   specialtyDetails: z.array(specialtySchema),
   distanceKm: z.number().finite().nonnegative().nullable(),
@@ -230,7 +224,6 @@ export const sourceSchema = z.object({
 });
 export type Source = z.infer<typeof sourceSchema>;
 const urgencySchema = z.enum(['emergency', 'prompt', 'routine', 'uncertain']);
-// Providers get one candidate only; the backend resolves it against the active database taxonomy.
 export const modelAnswerFormat = z
   .object({
     urgency: urgencySchema,
@@ -240,20 +233,17 @@ export const modelAnswerFormat = z
       })
       .strict()
       .nullable(),
-    // Local contracts also accept a validated wording aligned with each topic.
     questions: z.array(clarificationTopicSchema).max(2),
   })
   .strict();
 const wording = z.string().trim().min(1).max(300);
 const turnIntent = z.enum(['care', 'about', 'recall_age', 'recap', 'explain', 'other']);
 const reply = z.string().trim().max(360);
-// Optional when parsing older adapters. Live models must write both fields.
 const dialogueFields = { reply: reply.optional(), intent: turnIntent.optional() };
 export const modelAnswerSchema = modelAnswerFormat.extend({
   ...dialogueFields,
   wording: z.array(wording).max(2).optional(),
 });
-// The wire format keeps each question next to its topic, even when reordered.
 export const interviewFormat = modelAnswerFormat.extend({
   ...dialogueFields,
   questions: z.array(z.object({ topic: clarificationTopicSchema, text: wording }).strict()).max(2),

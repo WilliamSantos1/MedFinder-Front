@@ -1,11 +1,6 @@
 import type { PatientProfile } from './patient.js';
 import { normalize } from './text.js';
 
-/**
- * Conservative fallback used only when the LLM cannot provide a valid candidate.
- * It maps an explicit body system/complaint to a broad evaluation area; it never
- * diagnoses a condition and never overrides deterministic urgency rules.
- */
 export function fallbackSpecialtyId(messages: string[], patient: PatientProfile) {
   const text = normalize(messages.join(' '));
   if (/\b(olhos?|visao|ocular)\b/.test(text)) return 'oftalmologia';

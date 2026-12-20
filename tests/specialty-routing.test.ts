@@ -77,7 +77,6 @@ describe('Roteador híbrido de queixas → especialidade', () => {
     const result = route(message);
     expect(result.candidates.map((candidate) => candidate.id)).toContain('ortopedia');
     expect(result.fallbackId).toBe('clinica-medica');
-    // ChatService ainda exigirá perguntas antes de concluir a navegação.
   });
 
   it('caso real do olho é fast-path e nunca cai no antigo dead-end', () => {

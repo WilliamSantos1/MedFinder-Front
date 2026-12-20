@@ -28,8 +28,7 @@ export function useChat(timeoutMs = 60000) {
       text: input.message,
       newPatient: options.newPatient,
     };
-    // The visible log can show several patients. Only send the current one's
-    // messages. The server also checks patient changes and scopes the episode.
+    // O histórico visível pode incluir outros pacientes. Envie só o caso atual.
     const turns = messages.filter((item) => item.role === 'user');
     const start = turns.findLastIndex((item) => item.newPatient);
     const history = options.newPatient

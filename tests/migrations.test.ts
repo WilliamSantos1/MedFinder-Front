@@ -6,7 +6,7 @@ import { CatalogRepository } from '../server/db/catalog.js';
 import { clinic } from './fixtures.js';
 import { SpecialtyRepository } from '../server/db/specialties.js';
 
-// Minimal installed v1.3 schema fixture. Upgrade must preserve rows, not recreate the database.
+// Estrutura mínima da versão 1.3 usada para testar a atualização.
 const legacySchema = `
 CREATE EXTENSION vector;
 CREATE TABLE schema_migrations(version integer PRIMARY KEY,applied_at timestamptz DEFAULT now());

@@ -14,7 +14,6 @@ export function ReturnFeedbackDialog({ items, onFinish }: Props) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
-  // Itens vêm do mais novo para o mais antigo; mantém a indicação mais recente de cada clínica.
   const options = [
     ...new Map(
       items

@@ -79,7 +79,6 @@ export class SpecialtyRepository {
     return { status: 'unrecognized', specialty: null };
   }
 
-  // Operator-only CLI operation. Catalog imports never call this.
   async import(raw: unknown) {
     const entries = z.array(specialtyImportSchema).min(1).max(1000).parse(raw);
     if (new Set(entries.map((e) => e.id)).size !== entries.length)
